@@ -12,6 +12,8 @@ import { PLAYER_COLORS } from './models.js';
 import { audio, wake, sfx, playTune, stopTune, say, hush } from './sound.js';
 import { PROFILES, MAX_PLAYERS, seat } from './profiles.js';
 import { Tunnels, CAVE_TOP } from './bonus.js';
+import { Race, Board } from './race.js';
+import { RULES as RACE } from './race-rules.js';
 import { crouchFor } from './flight.js';
 import { phone } from './phone.js';
 import { Claim, Pilot, Tallest, leftToRight } from './pilot.js';
@@ -38,7 +40,7 @@ const film = new Film(renderer);
 const globe = new Globe(), camera = new Camera($('#video')), keys = new Keys(), hands = new Hands($('#hands'));
 globe.scene.environment = skyLight(renderer, COUNTRIES.chile); globe.scene.environmentIntensity = 0.8;
 const pics = portraits(), puzzles = new Puzzles($('#puzzle'), pics);
-let solo = null, trip = null, place = null, screen = 'setup', view = globe, paused = false, lonely = 0, useKeys = false, controls = [], clock = 0;
+let race = null, solo = null, trip = null, place = null, screen = 'setup', view = globe, paused = false, lonely = 0, useKeys = false, controls = [], clock = 0;
 
 // Picture quality steps down by itself on slower computers, and the choice is remembered.
 // mirror: how sharp reflections are. grass: how much of it. film: glow, sunbeams and color grading.
@@ -62,7 +64,7 @@ function watchSpeed(ms) {
 }
 function resize() {
   const W = innerWidth || 1, H = innerHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio, LOOKS[look].dots)); renderer.setSize(W, H, false);
-  for (const v of [globe, trip, solo]) if (v) { v.camera.aspect = W / H; v.camera.updateProjectionMatrix(); }
+  for (const v of [globe, trip, solo, race]) if (v) { v.camera.aspect = W / H; v.camera.updateProjectionMatrix(); }
   if (screen === 'setup') innerWidth > 900 ? globe.layout(-1.6, -0.9, 0) : globe.layout(0, -3, 0); else globe.layout(0, 0.95, -1.2);
 }
 addEventListener('resize', resize); visualViewport?.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));        // phones slide their bars in and out
@@ -192,14 +194,15 @@ function stopCall() { callAt++; call?.done(null); camera.watch(false); }
 // --- picking a place --------------------------------------------------------
 const stampArt = (key) => { const c = COUNTRIES[key]; return `<svg viewBox="0 0 200 200" style="--r:${{ australia: -9, antarctica: 7, chile: -5, northpole: 6, newyork: -6, egypt: 8, hawaii: -8 }[key] ?? 0}deg"><defs><path id="arc-${key}" d="M100 100 m-57 0 a57 57 0 1 1 114 0"/></defs><circle cx="100" cy="100" r="94" fill="#fff" stroke="${c.accent}" stroke-width="8"/><circle cx="100" cy="100" r="82" fill="none" stroke="${c.accent}" stroke-width="3" stroke-dasharray="7 6"/><image href="${pics[c.badge]}" x="48" y="62" width="104" height="104"/><text fill="${c.accent}" font-size="25" font-weight="900" text-anchor="middle"><textPath href="#arc-${key}" startOffset="50%">${c.name}</textPath></text></svg>`; };
 function toTravel() {
-  document.body.classList.remove('games'); solo?.dispose(); solo = null; trip?.dispose(); trip = null; view = globe; hush(); stopTune(); show('travel');
+  document.body.classList.remove('games'); solo?.dispose(); solo = null; endRace(); trip?.dispose(); trip = null; view = globe; hush(); stopTune(); show('travel');
   $('.tags').innerHTML = Object.entries(COUNTRIES).map(([k, c]) => `<button type="button" class="tag" data-pick data-go="${k}"><span><img src="${pics[c.badge]}" alt="">${c.name}</span>${passport[k] ? `<div class="done">${stampArt(k)}</div>` : ''}</button>`).join('')
-    + `<button type="button" class="tag extra" data-pick data-play="games"><span><svg viewBox="0 0 100 100"><g stroke="#16274a" stroke-width="5"><circle cx="30" cy="34" r="20" fill="#e2483d"/><path d="M58 14H92V48H58Z" fill="#2f7fe8"/><path d="M30 60 52 94H8Z" fill="#2fae5f"/><path d="M75 58l6 12 13 1-10 9 3 13-12-7-12 7 3-13-10-9 13-1Z" fill="#ffc62e"/></g></svg>Games</span></button><button type="button" class="tag extra" data-pick data-play="solo"><span><svg viewBox="0 0 100 100"><g stroke="#16274a" stroke-width="5"><path d="M56 4H80V34H56ZM56 66H80V96H56Z" fill="#8a55d8"/><path d="M6 52 44 34 34 66 24 56Z" fill="#ffc62e"/></g></svg>Tunnels</span></button>`;
+    + `<button type="button" class="tag extra" data-pick data-play="games"><span><svg viewBox="0 0 100 100"><g stroke="#16274a" stroke-width="5"><circle cx="30" cy="34" r="20" fill="#e2483d"/><path d="M58 14H92V48H58Z" fill="#2f7fe8"/><path d="M30 60 52 94H8Z" fill="#2fae5f"/><path d="M75 58l6 12 13 1-10 9 3 13-12-7-12 7 3-13-10-9 13-1Z" fill="#ffc62e"/></g></svg>Games</span></button><button type="button" class="tag extra" data-pick data-play="solo"><span><svg viewBox="0 0 100 100"><g stroke="#16274a" stroke-width="5"><path d="M56 4H80V34H56ZM56 66H80V96H56Z" fill="#8a55d8"/><path d="M6 52 44 34 34 66 24 56Z" fill="#ffc62e"/></g></svg>Tunnels</span></button>`
+    + `<button type="button" class="tag extra" data-pick data-play="race"><span><svg viewBox="0 0 100 100"><g fill="none" stroke-width="9"><path d="M10 92C14 50 40 62 52 40 60 26 58 16 74 8" stroke="#e2483d"/><path d="M20 94C24 58 48 68 61 46 69 32 68 24 82 15" stroke="#ffc62e"/><path d="M30 96C34 66 57 74 70 52 78 39 78 32 91 22" stroke="#2f7fe8"/></g><path d="M26 6l6 13 14 1-11 9 4 14-13-8-13 8 4-14L6 20l14-1Z" fill="#ffc62e" stroke="#16274a" stroke-width="5" stroke-linejoin="round"/></svg>Race</span></button>`;
   globe.focus(null); playTune({ bpm: 104, root: 60, scale: [0, 2, 4, 7, 9] }); say(SAY.where, { now: true }); tallest = new Tallest(); chooser = null;
 }
 const aim = (e) => { const t = e.target.closest?.('[data-go]'); if (t && globe.focused !== t.dataset.go) { globe.focus(t.dataset.go); say(COUNTRIES[t.dataset.go].name, { now: true }); } };
 $('.tags').addEventListener('aim', aim); $('.tags').addEventListener('pointerover', aim); $('.tags').addEventListener('focusin', aim);
-$('.tags').addEventListener('click', (e) => { const t = e.target.closest('[data-go]'), p = e.target.closest('[data-play]'); if (screen !== 'travel') return; if (t) fly(t.dataset.go); else if (p) p.dataset.play === 'games' ? playGames() : playSolo(); });
+$('.tags').addEventListener('click', (e) => { const t = e.target.closest('[data-go]'), p = e.target.closest('[data-play]'); if (screen !== 'travel') return; if (t) fly(t.dataset.go); else if (p) ({ games: playGames, solo: playSolo, race: playRace })[p.dataset.play]?.(); });
 $('#again').onclick = toTravel;
 
 // --- the trip ----------------------------------------------------------------
@@ -289,6 +292,30 @@ async function playGames() {
   const done = await puzzles.play(some, Math.min(2, store.get('gamesPlayed', 0)), { types, players: count(), award: (i, n) => { coins[i] += n; sfx.gem(); score({ i, coins: coins[i] }); } });
   if (!done) return; store.set('gamesPlayed', store.get('gamesPlayed', 0) + 1); allDone(coins);
 }
+// Rainbow Race: everybody at once, on one road.
+const board = new Board($('#race'));
+let raceAt = 0;
+function endRace() { raceAt++; race?.dispose(); race = null; }
+async function playRace() {
+  if (mixed) { if (!(await rollCall())) return; } else lineUp(camera.spots());
+  endRace(); hush(); globe.focus(null); lonely = 0;
+  const tune = { bpm: 142, root: 62, scale: [0, 2, 4, 7, 9] }, run = raceAt, own = (r) => !r.pal;
+  race = new Race(Array.from({ length: count() }, (_, i) => nameOf(i)), { pace: +set.pace, lively: lively(), renderer, emit(type, r) {
+    if (type === 'hint') { board.tip(figure('duck'), 'Fly through the rings!'); say(SAY.race, { now: true }); }
+    if (type === 'count') { sfx.count(r); board.count(r); } if (type === 'go') { sfx.count(0); board.count('GO!'); say(SAY.raceGo, { now: true }); playTune(tune); }
+    if (type === 'coin' && own(r)) sfx.coin(); if (type === 'boost' && own(r)) { sfx.whoosh(); sfx.gate(r.boosts + 2); } if (type === 'bump' && own(r)) sfx.bump(); if (type === 'flap') sfx.flap(); if (type === 'jump') sfx.jump();
+    if (type === 'place' && own(r) && r.place === 1) sfx.friend(); if (type === 'last') { say(SAY.raceLast, { now: true }); playTune({ ...tune, bpm: 160 }); }
+    if (type === 'home') { if (r.place === 1) sfx.fanfare(); else sfx.yes(); }
+    if (type === 'podium') { board.podium(r); sfx.fanfare(); say(SAY.raceDone, { now: true }); }
+    if (type === 'over') { const coins = r.filter(own).map((q) => q.coins + q.prize); setTimeout(() => { if (run === raceAt) { stopTune(); endRace(); allDone(coins); } }); }
+  } });
+  view = race; board.start(race); show('race');
+}
+function raceFrame(dt) {
+  lonely = !useKeys && !controls.some((c) => c.seen) ? lonely + dt : 0;
+  if (lonely > 3.5) { if ($('#wait').hidden) { wait('look', 'Where did you go?'); say(SAY.lost, { now: true }); } return; } $('#wait').hidden = true;
+  race.update(dt, controls); if (race) board.update(race); if (!useKeys) drawBodies($('#race canvas'), controls, camera.aspect);
+}
 function allDone(coins) {
   coins.forEach((n, i) => record(i, (q) => { q.coins += n; })); document.body.classList.remove('games'); view = globe;
   $('.passport').hidden = true; $('#stamp h2').textContent = 'Great playing!'; $('.tally').innerHTML = scoreboard(coins); show('stamp'); sfx.fanfare(); say(SAY.gamesDone, { now: true });
@@ -299,7 +326,7 @@ function wait(kind, words) { $('#wait .disc').innerHTML = figure(kind); $('#wait
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   if (e.code === 'KeyF') phone.toggle();
-  if (e.code === 'KeyP' && /trip|puzzle|solo/.test(screen)) { paused = !paused; if (paused) { hush(); wait('out', 'Paused'); } else $('#wait').hidden = true; }
+  if (e.code === 'KeyP' && /trip|puzzle|solo|race/.test(screen)) { paused = !paused; if (paused) { hush(); wait('out', 'Paused'); } else $('#wait').hidden = true; }
   if (e.code === 'Escape' && screen !== 'setup') { paused = false; $('#wait').hidden = true; puzzles.stop(); soloAt++; stopCall(); solo?.quit?.(); if (/travel|ready|who|call/.test(screen)) { hush(); stopTune(); show('setup'); } else toTravel(); }
 });
 
@@ -310,6 +337,10 @@ function simWants(i) {        // pretend players do whatever is being asked
   if (screen === 'solo' && solo) {
     if (solo.state !== 'play' || i !== solo.pilot?.at) return 'still'; const g = solo.gates.find((q) => !q.done), dx = g.x - solo.x - solo.vx * 0.3;
     return { crouch: crouchFor(g.y, 1.4, CAVE_TOP), turn: dx > 0.8 ? 'right' : dx < -0.8 ? 'left' : null };
+  }
+  if (screen === 'race' && race) {
+    const r = race.racers[i]; if (race.state !== 'race') return race.state === 'podium' ? 'dance' : 'out'; const to = race.wish(r, 0.75), dx = to.x - r.x - r.vx * 0.25;
+    return { crouch: crouchFor(to.y, RACE.floor, RACE.stand), turn: dx > 0.9 ? 'right' : dx < -0.9 ? 'left' : null };
   }
   if (screen !== 'trip' || !trip) return 'still';
   if (trip.state === 'ready') return 'still'; if (trip.state === 'cliff') return 'jump';
@@ -356,6 +387,7 @@ function step(dt) {
   if (screen === 'who') whoFrame(dt);
   if (call && !paused) callFrame(dt);
   if (screen === 'solo' && solo && !paused && !call) soloFrame(dt);
+  if (screen === 'race' && race && !paused) raceFrame(dt);
   if (screen === 'trip' || screen === 'puzzle') {
     const empty = !useKeys && !controls.some((c) => c.seen);
     lonely = empty ? lonely + dt : 0;
@@ -386,6 +418,6 @@ function frame(now) {
 camera.onSettled = (way) => store.set('tracker2', way.join());
 paintSettings(); show('setup'); camera.setPeople(+set.players);
 if (SIM) { set.players = String(SIM); camera.setPeople(SIM); paintSettings(); $('#start').disabled = false; $('#camOn').hidden = true; }
-if (params.has('debug')) window.flap = { step, draw, camera, keys, puzzles, globe, set, records, hands, playGames, playSolo, rollCall, sit, get call() { return call; }, get who() { return who; }, get solo() { return solo; }, passport, pics, fly, toTravel, renderer, watchSpeed, get look() { return look; }, get trip() { return trip; }, get screen() { return screen; }, get controls() { return controls; } };
+if (params.has('debug')) window.flap = { step, draw, camera, keys, puzzles, globe, set, records, hands, playGames, playSolo, playRace, get race() { return race; }, rollCall, sit, get call() { return call; }, get who() { return who; }, get solo() { return solo; }, passport, pics, fly, toTravel, renderer, watchSpeed, get look() { return look; }, get trip() { return trip; }, get screen() { return screen; }, get controls() { return controls; } };
 document.fonts?.ready.then(resize);
 requestAnimationFrame(frame);
