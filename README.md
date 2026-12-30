@@ -2,7 +2,9 @@
 
 A projector game for 1 to 4 players. The camera watches your body and your arms are the wings.
 
-## Play
+**Play it now: https://flap-around-the-world.vercel.app** (use Chrome on a computer with a camera)
+
+## Play on your own computer
 
 1. Plug in the camera and the projector.
 2. Double-click **Play.command**. It opens the game in Chrome. Keep the small text window open while you play.
