@@ -30,6 +30,7 @@ export function makeBody({ x = 0.5, y = 0.45, S = 0.17, armL = 0, armR = 0, bend
 export function actor(i, n, t, want, front = true) {
   const at = (i + 1) / (n + 1), x = front ? 1 - at : at, k = t + i * 0.7;
   const pose = { x, S: 0.15, noise: 0.0015, front };
+  if (typeof want === 'object') { const a = want.turn === 'left' ? 32 : want.turn === 'right' ? -32 : 0; return makeBody({ ...pose, armL: -a, armR: a, duck: want.crouch ? 0.07 + 0.48 * want.crouch : 0 }); }        // flying: a height and a turn at once
   const turn = Math.sin(k * 0.8) * 24;
   if (want === 'flap') { const a = 45 * Math.sin(k * 9); return makeBody({ ...pose, armL: a, armR: a }); }
   if (want === 'tuck') return makeBody({ ...pose, armL: -82, armR: -82 });

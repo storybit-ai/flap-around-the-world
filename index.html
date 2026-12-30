@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flap Around the World</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 18 30 4 20 28 14 20Z' fill='%23e2483d'/></svg>">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Flap"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#8ed4f2">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -62,6 +64,8 @@
 
 <div id="wait" hidden><div class="disc"></div><strong></strong></div>
 <div id="hands"></div>
+<button type="button" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 32 32"><path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/></svg></button>
+<div id="fullHelp" role="dialog" aria-label="How to get full screen" hidden><div><h2>Full screen on iPhone</h2><ol><li>Tap the <b>Share</b> button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open <b>Flap</b> from your home screen.</li></ol><p>It opens with no bars around it.</p><button type="button" class="big">OK</button></div></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

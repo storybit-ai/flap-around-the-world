@@ -165,3 +165,29 @@ test('standing up from a duck is not a jump, and you can duck again after jumpin
   step({}, 0.4); step({ duck: 0.45 }, 0.7); assert.ok(body.c.duck > 0); assert.equal(body.c.jumps, 1);
   step({}, 0.5); assert.equal(body.c.jumps, 1);
 });
+
+test('how low you bend is how low you fly: it rises with depth, and holds for as long as you hold it', () => {
+  for (const hideLegs of [false, true]) {
+    const body = new Body(); let t0 = 0; const go = (pose, secs) => { play(() => ({ hideLegs, ...pose }), secs, { body, t0 }); t0 += secs; return body.c.crouch; };
+    assert.equal(go({}, 1.5), 0);
+    const some = go({ duck: 0.2 }, 0.5), more = go({ duck: 0.35 }, 0.5), all = go({ duck: 0.6 }, 0.5);
+    assert.ok(some > 0.15 && some < 0.4 && more > some + 0.2 && all > 0.95, `${some} ${more} ${all}`);
+    const held = go({ duck: 0.35 }, 0.5), after = go({ duck: 0.35 }, 10); assert.ok(held - after < 0.2, `drifted from ${held} to ${after}`);
+    assert.ok(go({}, 0.4) < 0.03, `back up: ${body.c.crouch}`); assert.equal(body.c.jumps, 0);
+  }
+});
+test('standing tall stays at the top while you tilt, flap, jump, or walk nearer and farther', () => {
+  const most = (make, secs = 6) => { const body = new Body(); let m = 0; for (let i = 0; i < secs * FPS; i++) { const t = i / FPS; m = Math.max(m, body.update(makeBody({ noise: 0.0015, ...make(t) }), t, { mirror: true }).crouch); } return m; };
+  assert.ok(most((t) => ({ armL: 30 * Math.sin(t * 2), armR: -30 * Math.sin(t * 2), lean: 0.2 * Math.sin(t * 2) })) < 0.05);
+  assert.ok(most((t) => { const a = 45 * Math.sin(t * 9.4); return { armL: a, armR: a }; }) < 0.05);
+  assert.ok(most((t) => ({ hop: t % 1.5 > 1 && t % 1.5 < 1.4 ? 0.5 * Math.sin((t % 1.5 - 1) / 0.4 * Math.PI) : 0 })) < 0.2);
+  const walk = (dir) => (t) => { const k = Math.min(1, Math.max(0, (t - 1.5) / 2)); return { S: 0.15 + dir * 0.03 * k, y: 0.5 + dir * 0.02 * k }; };
+  assert.ok(most(walk(1)) < 0.35); assert.ok(most(walk(-1)) < 0.35);
+});
+test('a whole minute of bending up and down does not wear the controls out', () => {
+  for (const hideLegs of [false, true]) {
+    const body = new Body(); play(() => ({ hideLegs }), 1.5, { body });
+    play((t) => ({ hideLegs, duck: 0.3 + 0.12 * Math.sin(t * 1.3) }), 60, { body, t0: 1.5 }); play(() => ({ hideLegs, duck: 0.31 }), 1, { body, t0: 61.5 });
+    assert.ok(body.c.crouch > (hideLegs ? 0.2 : 0.42), `${hideLegs}: ${body.c.crouch}`);
+  }
+});

@@ -8,6 +8,8 @@ const score = (label) => {
   if (/pocket|osmo|dji/.test(s)) return 5;
   if (/realsense/.test(s)) return /rgb|color/.test(s) ? 4 : /depth|infrared|stereo/.test(s) ? -1 : 3;
   if (/virtual|obs|ndi/.test(s)) return -2;
+  if (/^front|front camera|facing front/.test(s)) return 3;          // on a phone, the side with the screen
+  if (/back|rear|facing back/.test(s)) return 1;
   if (/iphone|continuity|desk view/.test(s)) return 1;
   return 2;
 };

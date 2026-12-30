@@ -11,7 +11,9 @@ import { $, figure, portraits, Hands, drawBodies } from './ui.js';
 import { PLAYER_COLORS } from './models.js';
 import { audio, wake, sfx, playTune, stopTune, say, hush } from './sound.js';
 import { PROFILES, MAX_PLAYERS, seat } from './profiles.js';
-import { Tunnels } from './bonus.js';
+import { Tunnels, CAVE_TOP } from './bonus.js';
+import { crouchFor } from './flight.js';
+import { phone } from './phone.js';
 import { Claim, Pilot, Tallest, leftToRight } from './pilot.js';
 import { SAY, raise } from './words.js';
 import { power, WAYS } from './power.js';
@@ -59,11 +61,11 @@ function watchSpeed(ms) {
   if (jank > 1800 && look < LOOKS.length - 1 && set.picture !== 'pretty') { look = look < PLAIN && pace > 45 ? PLAIN : look + 1; if (!params.has('look')) store.set('look3', look); useLook(); }
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LOOKS[look].dots)); renderer.setSize(innerWidth, innerHeight, false);
-  for (const v of [globe, trip, solo]) if (v) { v.camera.aspect = innerWidth / innerHeight; v.camera.updateProjectionMatrix(); }
+  const W = innerWidth || 1, H = innerHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio, LOOKS[look].dots)); renderer.setSize(W, H, false);
+  for (const v of [globe, trip, solo]) if (v) { v.camera.aspect = W / H; v.camera.updateProjectionMatrix(); }
   if (screen === 'setup') innerWidth > 900 ? globe.layout(-1.6, -0.9, 0) : globe.layout(0, -3, 0); else globe.layout(0, 0.95, -1.2);
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); visualViewport?.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));        // phones slide their bars in and out
 function show(name) { screen = name; document.body.dataset.screen = name; resize(); }
 
 // --- setup ----------------------------------------------------------------
@@ -101,8 +103,8 @@ async function openCamera(id) {
 }
 $('#camOn').onclick = () => openCamera(set.camera).catch(() => {});
 $('#camPick').onchange = (e) => openCamera(e.target.value);
-$('#start').onclick = () => { wake(); useKeys = false; begin(); };
-$('#keysOnly').onclick = () => { wake(); useKeys = true; camera.close(); begin(); };
+$('#start').onclick = () => { phone.start(); wake(); useKeys = false; begin(); };
+$('#keysOnly').onclick = () => { phone.start(); wake(); useKeys = true; camera.close(); begin(); };
 
 function begin() {
   document.body.classList.toggle('keys', useKeys); sfx.pick(); camera.setPeople(+set.players);
@@ -261,7 +263,7 @@ async function bonusRound(pay) {
     let k = 0;
     if (!useKeys) { k = await callPlayer(i, [], count() > 1 ? SAY.aside : ''); if (k === null || off()) return; }
     solo.pilot = new Pilot(k); solo.go = true;
-    $('.turn strong').textContent = `Go, ${nameOf(i)}!`; $('.turn p').textContent = 'Jump to go up. Duck to go down.'; $('.turn .disc').innerHTML = figure('jump'); $('.turn').classList.add('show');
+    $('.turn strong').textContent = `Go, ${nameOf(i)}!`; $('.turn p').textContent = 'Stand tall to go up. Bend down to go down.'; $('.turn .disc').innerHTML = figure('duck'); $('.turn').classList.add('show');
     const n = await Promise.race([over, new Promise((r) => { solo.quit = r; })]); if (off()) return;
     const top = n > best; record(i, (q) => { q.tunnel = Math.max(q.tunnel, n); });
     $('.turn strong').textContent = top ? `New record! ${n}` : `You flew ${n}!`; $('.turn p').textContent = top ? '' : `Best: ${best}`; $('.turn .disc').innerHTML = figure(top ? 'jump' : 'out'); $('.turn').classList.add('show');
@@ -296,7 +298,7 @@ function allDone(coins) {
 function wait(kind, words) { $('#wait .disc').innerHTML = figure(kind); $('#wait strong').textContent = words; $('#wait').hidden = false; }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
-  if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  if (e.code === 'KeyF') phone.toggle();
   if (e.code === 'KeyP' && /trip|puzzle|solo/.test(screen)) { paused = !paused; if (paused) { hush(); wait('out', 'Paused'); } else $('#wait').hidden = true; }
   if (e.code === 'Escape' && screen !== 'setup') { paused = false; $('#wait').hidden = true; puzzles.stop(); soloAt++; stopCall(); solo?.quit?.(); if (/travel|ready|who|call/.test(screen)) { hush(); stopTune(); show('setup'); } else toTravel(); }
 });
@@ -306,15 +308,15 @@ function simWants(i) {        // pretend players do whatever is being asked
   if (call) return i === call.i && call.got < 0 && call.t > 0.6 ? 'hand' : 'still';
   if (screen === 'puzzle') { const s = puzzles.copyState; return s ? s.steps[s.i] : puzzles.kind === 'pump' ? 'flap' : 'still'; }
   if (screen === 'solo' && solo) {
-    if (solo.state !== 'play' || i !== solo.pilot?.at) return 'still'; const g = solo.gates.find((q) => !q.done), dy = g.y - solo.y - solo.vy * 0.2, dx = g.x - solo.x - solo.vx * 0.3;
-    return dy > 1.6 ? 'jump' : dy < -1 ? 'duck' : dx > 0.8 ? 'right' : dx < -0.8 ? 'left' : 'out';
+    if (solo.state !== 'play' || i !== solo.pilot?.at) return 'still'; const g = solo.gates.find((q) => !q.done), dx = g.x - solo.x - solo.vx * 0.3;
+    return { crouch: crouchFor(g.y, 1.4, CAVE_TOP), turn: dx > 0.8 ? 'right' : dx < -0.8 ? 'left' : null };
   }
   if (screen !== 'trip' || !trip) return 'still';
   if (trip.state === 'ready') return 'still'; if (trip.state === 'cliff') return 'jump';
   if (trip.mode === 'run' || trip.mode === 'surf') return trip.jumpSoon(trip.players[i]) ? 'jump' : 'dance';
   const p = trip.players[i], goal = trip.live.filter((e) => /coin|gem/.test(e.kind) && !e.gone && !(e.owner >= 0 && e.owner !== i) && trip.d - e.D < -3 && trip.d - e.D > -45).sort((a, b) => Math.hypot((a.D - trip.d) * 0.5, a.x - p.x) - Math.hypot((b.D - trip.d) * 0.5, b.x - p.x))[0];
-  if (!goal) return 'out'; const dx = goal.x - p.x - p.vx * 0.2, dy = goal.y - p.y;
-  return dy > 2 ? 'jump' : dy < -1.2 ? 'duck' : dx > 1.1 ? 'right' : dx < -1.1 ? 'left' : 'out';
+  if (!goal) return 'out'; const dx = goal.x - p.x - p.vx * 0.2, { floor, stand } = trip.air();
+  return { crouch: crouchFor(goal.y, floor, stand), turn: dx > 1.1 ? 'right' : dx < -1.1 ? 'left' : null };
 }
 // Which answer an arm is held out toward. Only left and right count: arm out to the left is the left one, up is the middle.
 function reach(c, tiles) {

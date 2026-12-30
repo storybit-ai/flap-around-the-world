@@ -9,6 +9,7 @@ import { shared, surface, KINDS, noise3, mix, smooth } from './surfaces.js';
 
 const LOOK = { name: 'Cave', sky: { top: '#5a4a86', low: '#ffb98a', sun: '#ffe9b0' }, peaks: '#6d5296', water: '#4a3f9f', legs: [{ colors: ['#5b4a96'], ground: 'land' }], mood: { shade: [1.0, 0.98, 1.05], shine: [1.04, 1.0, 0.96], color: 1.12, contrast: 0.42 } };
 const ROOF = 14, REACH = 6.5, HEARTS = 3, EVERY = 30, FIRST = 48, SEE = 150, LONG = 3.4;
+export const CAVE_TOP = ROOF - 0.7;        // how high standing up tall flies you in here
 // Each stretch of cave has its own rock and crystals.
 const ROCKS = [{ rock: ['#9a6a4c', '#b98560', '#7d533c'], wall: '#b07a60', gem: '#35e0e8' }, { rock: ['#7f78a8', '#a29bcb', '#625b8a'], wall: '#8d84bb', gem: '#ff6ad0' }, { rock: ['#5f8f86', '#83b5a8', '#47706a'], wall: '#6ba39a', gem: '#ffd23f' }, { rock: ['#b0604e', '#d58468', '#8a4638'], wall: '#bf7264', gem: '#7dff8a' }];
 const rock = surface(), crystal = new THREE.ConeGeometry(1, 1, 6).toNonIndexed(), star = new THREE.OctahedronGeometry(0.8, 0); crystal.computeVertexNormals();
@@ -92,7 +93,7 @@ export class Tunnels {
     if (this.state === 'ready') { this.y = 6 + Math.sin(this.t * 2) * 0.3; if (ready && this.t > 3) { this.state = 'play'; this.lift = 0.15; this.punch += 6 * this.zip; this.emit('go'); } }
     if (this.state === 'play') {
       this.v += (1 - Math.exp(-dt / 0.6)) * ((11 + Math.min(6, this.score * 0.25)) * this.pace - this.v); this.d += this.v * dt;
-      const { event, duck } = rise(this, c, { jump, flap }, dt, { floor: 1.4, roof: ROOF }); if (event) this.emit(event);
+      const { event, duck } = rise(this, c, { jump, flap }, dt, { floor: 1.4, roof: ROOF, stand: CAVE_TOP }); if (event) this.emit(event);
       this.dive += (1 - Math.exp(-dt / 0.1)) * (duck - this.dive);
       this.vx += (1 - Math.exp(-dt / 0.18)) * (c.steer * 8.5 - this.vx); this.x += this.vx * dt; if (Math.abs(this.x) > REACH) { this.x = clamp(this.x, -REACH, REACH); this.vx *= 0.5; } this.lean = clamp(this.vx / 8.5, -1, 1);
       for (const g of this.gates) {

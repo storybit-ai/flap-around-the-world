@@ -2,7 +2,7 @@
 
 A projector game for 1 to 4 players. The camera watches your body and your arms are the wings.
 
-**Play it now: https://flap-around-the-world.vercel.app** (use Chrome on a computer with a camera)
+**Play it now: https://flap-around-the-world.vercel.app** (Chrome on a computer with a camera, or a phone or tablet)
 
 ## Play on your own computer
 
@@ -15,13 +15,13 @@ It needs the internet when it opens, to load the 3D and body-tracking code. Came
 
 | Move | What it does |
 |---|---|
-| Arms out | Glide. You stay at the height you are |
+| Stand up tall | Fly at the very top |
+| Bend your knees | Fly lower. The lower you bend, the lower you fly. Hold it, and you stay at that height |
 | Tilt your arms | Turn |
-| Jump | Fly up, right away. Flapping, or holding both arms up high, also takes you up |
-| Duck (bend your knees) | Go down. Lower is faster |
+| Jump, or flap | A little hop above the top |
 | On foot | You run by yourself. Lean or step sideways to steer |
 | Jump, on foot | Hop over things, and take off again |
-| Under the sea | You swim by yourself. Jump for up, duck for down |
+| Under the sea | You swim by yourself. Stand tall for up, bend down for down |
 | Arms out, on a wave | Surf. Lean to steer |
 | Point and hold still | Choose something. On the map, the tallest player picks |
 
@@ -48,6 +48,10 @@ It needs the internet when it opens, to load the 3D and body-tracking code. Came
 **Speed** changes it too: Gentle is the calmest. If anyone feels queasy, choose Steady. A computer set to reduce motion starts on Steady.
 
 Grown-up keys: **F** full screen, **P** pause, **Esc** back. Arrow keys and space can always take over for player 1.
+
+## On a phone
+
+Prop it up facing you, turned sideways, and step back until it sees you from head to knees. The round button in the corner fills the whole screen. If an iPhone will not allow that, tap **Share**, then **Add to Home Screen**, and open **Flap** from there: it opens with no bars.
 
 ## Camera
 
@@ -81,13 +85,13 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/pilot.js`: spots the raised hand, and follows that person through the cave.
 - `js/bonus.js`: the solo cave. Their own, gentler camera moves are in `place`.
 - `js/countries.js`: places, colors, grass, color grading (`mood`), animals, and facts. Copy a block to add a country. A leg can have `soil` (`'dunes'`, `'cracked'` or `'lava'`). A country can have `city: true` for a skyline of towers on the horizon, `ridge` (any number) for a different line of far mountains, and `clouds` (0 to 1, normally 0.4) for how dark the cloud shadows are.
-- `js/flight.js`: how fast a jump takes you up and a duck takes you down.
+- `js/flight.js`: how fast you follow your body up and down, and how high a jump hops.
 - `js/rooftops.js`: New York's roofs, vents, cranes and skyscraper. What is on each roof is in `planRoofs` in `js/world.js`. `js/plunge.js` works out where the gaps are and the line of the dive.
 - `js/places.js`: New York's streets and buildings, the bridge, and Hawaii's cliffs. The photographs on them are in `art/`.
 - `js/world.js`: the trip itself. The camera moves are in `placeCamera` (chase, lag, low skim, banking, wide view), and the slow motion in `slowmo`, `warp` and `launch`. Their limits are written beside them.
 - `js/surfaces.js`: what things are made of. `KINDS` sets how rough, bumpy, glowing or metallic each material is. It also draws cloud shadows, the light that dances under the sea, sand ripples, mud cracks, bare rock and snow drifts.
 - `js/film.js`: glow, sunbeams, speed blur and color grading. `js/water.js`: the sea, with its reflections and cloud shadows. `js/sky.js`: sky, sun, far mountains and the city skyline.
-- `js/gestures.js`: how big a flap, tilt, jump or duck has to be. The numbers are at the top.
+- `js/gestures.js`: how big a flap, tilt or jump has to be, and how far down the lowest bend is (`bendFull`). The numbers are at the top.
 - `node --test test/*.test.mjs` checks the movement rules (how bodies are read). It does not check the camera moves.
 - Add `?sim=2` to the address to watch two pretend players. Add `&game=pop,esColor` to choose which mini games **Games** plays.
 - `js/power.js`: decides how strong a computer is, and which body tracker suits it. Add `?power=weak` to see what an older laptop gets.

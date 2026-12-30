@@ -17,7 +17,7 @@ const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 
-const FLY = { speed: 15, x: 8.6, floor: 1.7, roof: 12.5, cruise: 4.4 };   // arms out holds you near cruise height
+const FLY = { speed: 15, x: 8.6, floor: 1.7, roof: 12.5, stand: 10, cruise: 8 };   // stand: how high you fly when you stand up tall
 const RUN = { speed: 17, x: 7 };
 const SWIM = { speed: 13 }, SURF = { speed: 14 };
 const COVER = 0.24, SHORE = 20;     // seconds for the splash to fill the screen, and how far before the end of a leg the dive starts
@@ -372,21 +372,21 @@ export class Trip {
         for (let D = leg.plunge && this.path ? this.path.to + 34 : leg.from + 52; D < leg.to - 62; D += 46, k++) {
           const move = moves[k % moves.length], side = r() < 0.5 ? -1 : 1, phase = r() * 6;
           const rock = (x, h, radius = 1.5) => add(D + 18, 'pillar', { x, r: radius, h, style: leg.pillar });
-          if (move === 'wave') coins(D, 7, 4.8, (u) => [Math.sin(phase + u * 5) * (n > 2 ? 0.8 : n > 1 ? 2.4 : 4), 5.5 + Math.sin(u * 6) * 2]);
-          if (move === 'slalom') { rock(side * 4.5, 15, gentle ? 1.4 : 1.9); if (!gentle) rock(side * 9.4, 13); coins(D + 4, 6, 5, (u, i) => [-side * 4.6, 5.2], n > 3 ? 1.9 : close); }
-          if (move === 'gate') { rock(-9.4, 15); rock(9.4, 14); coins(D, 7, 5, () => [0, 5.5], n > 3 ? 3.6 : far); }
-          if (move === 'up') { cue(D - 13, 'jump', 'Jump to go up!'); coins(D, 8, 4.4, (u) => [side, 3.4 + u * 7.8]); add(D + 38, 'gem', { x: side, y: 11.2 }); }
-          if (move === 'down') { cue(D - 13, 'duck', 'Duck to go down!'); coins(D, 8, 4.4, (u) => [side, 10.6 - u * 7.4]); add(D + 38, 'gem', { x: side, y: 3.2 }); }
-          if (move === 'low') { cue(D - 9, 'duck', 'Duck under!'); add(D + 20, 'arch', { x: 0, w: 8.4, h: 6.2, style: leg.pillar }); coins(D + 4, 7, 4.6, () => [0, 3.1]); }
-          if (move === 'gem') { rock(side * 1.2, 7, 1.5); add(D + 18, 'gem', { x: -side * 6, y: 6 }); add(D + 18, 'gem', { x: side * 7, y: 6 }); coins(D - 6, 3, 4.6, () => [0, 6]); }
+          if (move === 'wave') coins(D, 7, 4.8, (u) => [Math.sin(phase + u * 5) * (n > 2 ? 0.8 : n > 1 ? 2.4 : 4), 7.7 + Math.sin(u * 6) * 2]);
+          if (move === 'slalom') { rock(side * 4.5, 15, gentle ? 1.4 : 1.9); if (!gentle) rock(side * 9.4, 13); coins(D + 4, 6, 5, (u, i) => [-side * 4.6, 8.4], n > 3 ? 1.9 : close); }
+          if (move === 'gate') { rock(-9.4, 15); rock(9.4, 14); coins(D, 7, 5, () => [0, 8], n > 3 ? 3.6 : far); }
+          if (move === 'up') { cue(D - 15, 'duck', 'Bend low, then stand up tall!'); coins(D, 8, 4.4, (u) => [side, 3.4 + u * 6.6]); add(D + 38, 'gem', { x: side, y: 10 }); }
+          if (move === 'down') { cue(D - 13, 'duck', 'Bend down to go down!'); coins(D, 8, 4.4, (u) => [side, 10 - u * 6.8]); add(D + 38, 'gem', { x: side, y: 3.2 }); }
+          if (move === 'low') { cue(D - 9, 'duck', 'Bend down low!'); add(D + 20, 'arch', { x: 0, w: 8.4, h: 6.2, style: leg.pillar }); coins(D + 4, 7, 4.6, () => [0, 3.1]); }
+          if (move === 'gem') { rock(side * 1.2, 12, 1.5); add(D + 18, 'gem', { x: -side * 6, y: 8.4 }); add(D + 18, 'gem', { x: side * 7, y: 8.4 }); coins(D - 6, 3, 4.6, () => [0, 8.4]); }
         }
       } else if (leg.type === 'swim') {
         const moves = ['wave', 'reef', 'up', 'down', 'gem']; let k = 0;
         for (let D = leg.from + 34; D < leg.to - 34; D += 40, k++) {
           const move = moves[k % moves.length], side = r() < 0.5 ? -1 : 1;
-          if (move === 'wave') coins(D, 7, 4.6, (u) => [Math.sin(u * 5) * (n > 1 ? 1 : 3.5), 5 + Math.sin(u * 6) * 1.6]);
-          if (move === 'reef') { add(D + 18, 'pillar', { x: side * 5.4, r: 1.6, h: 7, style: leg.pillar }); coins(D, 6, 5, () => [-side * 3.4, 5], close); }
-          if (move === 'up') coins(D, 7, 4.4, (u) => [0, 3.4 + u * 6]);
+          if (move === 'wave') coins(D, 7, 4.6, (u) => [Math.sin(u * 5) * (n > 1 ? 1 : 3.5), 6.6 + Math.sin(u * 6) * 1.8]);
+          if (move === 'reef') { add(D + 18, 'pillar', { x: side * 5.4, r: 1.6, h: 10, style: leg.pillar }); coins(D, 6, 5, () => [-side * 3.4, 7], close); }
+          if (move === 'up') coins(D, 7, 4.4, (u) => [0, 3 + u * 6]);
           if (move === 'down') coins(D, 7, 4.4, (u) => [0, 9 - u * 6]);
           if (move === 'gem') { add(D + 14, 'gem', { x: side * 5, y: 3 }); add(D + 26, 'gem', { x: -side * 4, y: 8.5 }); }
         }
@@ -534,7 +534,7 @@ export class Trip {
   launch() { if (!this.slowmo(0.5, 0.34, 9)) this.rig.punch += 8 * this.zip; }
   nextLeg() {
     this.leg++; this.go('play'); this.emit('leg', this.leg);
-    const [kind, words] = { run: ['tilt', 'Lean to steer!'], swim: ['jump', 'Jump to swim up! Duck to swim down!'], surf: ['tilt', 'Surf! Arms out, and lean!'], fly: ['jump', 'Jump to go up!'] }[this.mode];
+    const [kind, words] = { run: ['tilt', 'Lean to steer!'], swim: ['duck', 'Stand tall to swim up! Bend down to swim down!'], surf: ['tilt', 'Surf! Arms out, and lean!'], fly: ['duck', 'Stand tall to fly high! Bend down to fly low!'] }[this.mode];
     this.emit('hint', { kind, words, now: true });
     if (this.mode === 'swim') { this.rig.punch += 5 * this.zip; this.cam = null; this.players.forEach((p, i) => { p.y = 12.5 - i * 0.4; p.vy = -9; p.dive = 1; this.puff(p.x, p.y + 1, -p.ahead, '#e9fcff', { n: 34, size: 0.5, push: 3, rise: 4, life: 2, alpha: 0.85, lift: 1.6 }); }); }
     if (this.mode === 'surf') this.rig.punch += 4 * this.zip;
@@ -635,7 +635,7 @@ export class Trip {
       if (did.stroke && !alone) { p.swim = Math.min(1, p.swim + 0.42); this.emit('stroke'); this.burst(p.x, p.y + 0.6, -p.ahead, ['#ffffff', '#c9f1fb'], 3, 2); }
       if (Math.random() < dt * (did.stroke && !alone ? 400 : 5 + p.swim * 14)) this.puff(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.3, -p.ahead, '#e9fcff', { n: did.stroke ? 5 : 1, size: 0.3, push: 0.8, rise: 1.6, life: 1.5, alpha: 0.75, lift: 0.9 });      // bubbles
       const sinking = this.stateT < 0.8;          // the end of the dive: down through a cloud of bubbles
-      const { duck } = sinking ? { duck: 1 } : rise(p, c, did, real, { floor: 1.4, roof: 10.5, power: 0.75, alone, home: 5 });
+      const { duck } = sinking ? { duck: 1 } : rise(p, c, did, real, { ...this.air(), alone });
       if (sinking) { p.y += p.vy * dt; p.vy *= Math.exp(-dt * 0.9); }
       p.dive += (1 - Math.exp(-dt / 0.15)) * (duck - p.dive); p.air = 1; p.pace = 0;
     } else if (flying) {
@@ -644,7 +644,7 @@ export class Trip {
       let duck = 0;
       if (landing) { const down = -(p.y - 1.5) / Math.max(0.35, near / Math.max(4, this.v)) * 1.3; p.vy += (1 - Math.exp(-dt / 0.12)) * (down - p.vy); p.y += p.vy * dt; if (p.y < floor) { p.y += (floor - p.y) * Math.min(1, dt * 9); p.vy = Math.max(p.vy, 0); } }
       else {
-        const go = rise(p, c, did, real, { floor, roof: this.falling ? 7.5 : FLY.roof, alone, home: FLY.cruise }); duck = this.tilt < -0.7 ? 1 : go.duck;        // in real time, so slow motion never makes a jump feel late
+        const go = rise(p, c, did, real, { ...this.air(), floor, alone }); duck = this.tilt < -0.7 ? 1 : go.duck;        // in real time, so slow motion never makes a jump feel late
         if (go.event) { this.emit(go.event); if (go.event === 'jump') this.puff(p.x, p.y - 0.8, 0.4 - p.ahead, '#ffffff', { n: 7, size: 0.7, push: 1.6, rise: 0.4, life: 0.6, alpha: 0.5 }); }
       }
       p.dive += (1 - Math.exp(-real / 0.1)) * (duck - p.dive);
@@ -678,6 +678,9 @@ export class Trip {
     if (flying && !swim && p.y < 3.4 && this.dry(this.d) < 0.3 && Math.random() < dt * 40) this.puff(p.x + (Math.random() - 0.5) * 2.4, WATER + 0.2, 0.6 - p.ahead, '#ffffff', { n: 2, size: 0.5, push: 1.4, rise: 2.6, life: 0.7, alpha: 0.55 });
     if (flying && !swim && p.y < 2.7 && this.dry(this.d) > 0.7 && Math.random() < dt * 24) this.puff(p.x + (Math.random() - 0.5) * 2.2, 0.25, 0.7 - p.ahead, this.ground0(), { n: 1, size: 0.8, push: 1.3, rise: 1.2, life: 0.8, alpha: 0.36 });
   }
+
+  // The lowest and highest anyone can fly right now, and how high standing up tall is.
+  air() { return this.mode === 'swim' ? { floor: 1.4, roof: 10.5, stand: 9, home: 6.5, power: 0.75 } : this.falling ? { floor: FLY.floor, roof: 7.5, stand: 5.6, home: 4.4 } : { floor: FLY.floor, roof: FLY.roof, stand: FLY.stand, home: FLY.cruise }; }
 
   // A crash knocks a few coins loose, like in a racing game. They bounce away.
   spill(p) {

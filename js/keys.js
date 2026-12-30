@@ -19,7 +19,7 @@ export class Keys {
     this.t += dt;
     this.c.forEach((c, i) => {
       const m = MAPS[i], on = (k) => (this.held.has(m[k]) ? 1 : 0), ease = 1 - Math.exp(-dt / 0.12);
-      c.steer += (on('right') - on('left') - c.steer) * ease; c.runSteer = c.steer; c.tuck = !!on('down'); c.duck = on('down'); c.run += (on('up') - c.run) * ease; c.beat = Math.max(0, c.beat - dt);
+      c.steer += (on('right') - on('left') - c.steer) * ease; c.runSteer = c.steer; c.tuck = !!on('down'); c.duck = on('down'); c.crouch = Math.min(1, Math.max(0, c.crouch + (on('down') * 1.6 - on('up') * 2.4) * dt)); c.run += (on('up') - c.run) * ease; c.beat = Math.max(0, c.beat - dt);
       c.armsOut = true; c.pose = on('up') ? 'up' : c.steer < -0.6 ? 'left' : c.steer > 0.6 ? 'right' : 'out';
       const lift = c.beat ? -0.9 + c.beat * 5 : 0.08, a = c.tuck ? -1.35 : null;
       c.armL = { up: a ?? lift + c.steer * 0.5, fore: a ?? lift + c.steer * 0.5 }; c.armR = { up: a ?? lift - c.steer * 0.5, fore: a ?? lift - c.steer * 0.5 };
