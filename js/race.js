@@ -208,7 +208,7 @@ export class Race {
   fly(r, c, dt) {
     const f = r.fig;
     if (this.state === 'podium') { const same = c.armL ? { ...c, armL: c.armR, armR: c.armL } : c; f.update(dt, this.t, { mode: 'run', c: r.pal ? { ...r.pal, armL: { up: 0.9 + Math.sin(this.t * 9 + r.i) * 0.35, fore: 1.1 }, armR: { up: 0.9 - Math.sin(this.t * 9 + r.i) * 0.35, fore: 1.1 } } : same }); const [x, h] = this.steps[r.place - 1], hop = Math.abs(Math.sin(this.t * 4.4 + r.i * 1.3)) * (r.place === 1 ? 0.5 : 0.28); this.put(f.g, this.length + STAGE, x + this.shift, h + 2.02 + hop); return; }        // facing everybody, like a mirror
-    const alone = !c.seen, first = r.by !== c, did = { flap: !first && c.flaps > r.flaps, jump: !first && c.jumps > r.jumps }; r.by = c; r.flaps = c.flaps; r.jumps = c.jumps;
+    const alone = !c.seen, first = r.by !== c, did = { flap: !first && c.flaps > r.flaps, jump: !first && c.hops > r.jumps }; r.by = c; r.flaps = c.flaps; r.jumps = c.hops;
     const { event, duck } = rise(r, c, did, dt, { floor: RULES.floor, roof: RULES.roof, stand: RULES.stand, alone, home: 5 }); if (event && !r.pal && this.state !== 'ready') this.emit(event);
     r.dive += (1 - Math.exp(-dt / 0.1)) * (duck - r.dive); const want = alone ? clamp((r.home - r.x) * 0.8, -2, 2) : c.steer * 8.5; r.vx += (1 - Math.exp(-dt / 0.18)) * (want - r.vx); r.x += r.vx * dt; if (Math.abs(r.x) > RULES.x) { r.x = clamp(r.x, -RULES.x, RULES.x); r.vx *= 0.5; }
     if (![r.x, r.y, r.vx, r.vy].every(Number.isFinite)) Object.assign(r, { x: r.home, y: 5, vx: 0, vy: 0 });
