@@ -6,6 +6,7 @@ export const SAY = {
   again: 'Try another one!', praise: ['You got it!', 'Great thinking!', 'Yes! That is right!', 'Wow, nice work!'], first: 'You got there first! Bonus coins!',
   games: "Let's play some games!", gamesDone: 'Great playing, everybody!',
   bonus: 'Bonus round! Fly through the cave!', aside: 'Everybody else, sit down!', record: 'Wow! That is a new record!', nice: 'Great flying!',
+  race: 'Rainbow Race! Fly through the rings to zoom ahead!', raceGo: 'Go!', raceLast: 'Almost there!', raceDone: 'What a race! Hooray for everybody!',
   hints: ['Arms out like wings!', 'Tilt to turn!', 'Jump to fly!', 'Lean to steer!', 'Jump!', 'Bend low, then stand up tall!', 'Bend down to go down!', 'Bend down low!', 'Dive in!', 'Stand tall to fly high! Bend down to fly low!', 'Stand tall to swim up! Bend down to swim down!', 'Surf! Arms out, and lean!'],
   arm: 'Hold your arm out to the side to pick!',
   count: 'How many do you see?', pattern: 'What comes next?', copy: 'Watch, then copy me!', yourTurn: 'Your turn!',

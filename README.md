@@ -37,6 +37,8 @@ It needs the internet when it opens, to load the 3D and body-tracking code. Came
 
 **Tunnels:** a cave with rock pillars to fly around: left, right, over and under. One player at a time, three hearts, each chasing their own record. The game calls the name, the flyer raises a hand, and everybody else can sit down in the picture. If the flyer walks off, the flight waits. It comes after the chest, or pick **Tunnels** on the map.
 
+**Race:** Rainbow Race is a road of light through the stars, for everybody at once. It lasts about a minute and a half. Fly through the blue rings for a burst of speed; every coin (up to 20) makes you a tiny bit faster. The badges on the right show who is 1st, 2nd, 3rd and 4th, and the leader wears a crown. Whoever is behind gets longer bursts and is never left far back. Nobody can fall off or be knocked out: the sleepy moons only slow you for a moment. At the end everyone gets a step on the podium and coins for their place. One player races two friendly computer flyers. Pick **Race** on the map.
+
 **View:** on the first screen, **View** sets how much the camera moves while you fly.
 
 | View | What the camera does |
@@ -84,6 +86,7 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/puzzles.js`: the mini games. `js/words.js`: everything that is said, and the Spanish words.
 - `js/pilot.js`: spots the raised hand, and follows that person through the cave.
 - `js/bonus.js`: the solo cave. Their own, gentler camera moves are in `place`.
+- `js/race-rules.js`: the race's numbers: speed, length, how strong a ring is, how far apart players can get, the bends and drops of the road, and what is on it. `js/race.js` draws it all.
 - `js/countries.js`: places, colors, grass, color grading (`mood`), animals, and facts. Copy a block to add a country. A leg can have `soil` (`'dunes'`, `'cracked'` or `'lava'`). A country can have `city: true` for a skyline of towers on the horizon, `ridge` (any number) for a different line of far mountains, and `clouds` (0 to 1, normally 0.4) for how dark the cloud shadows are.
 - `js/flight.js`: how fast you follow your body up and down, and how high a jump hops.
 - `js/rooftops.js`: New York's roofs, vents, cranes and skyscraper. What is on each roof is in `planRoofs` in `js/world.js`. `js/plunge.js` works out where the gaps are and the line of the dive.
