@@ -1,5 +1,6 @@
 // One trip through a country: terrain, coins, obstacles, animals, and how the players fly and run.
 import * as THREE from 'three';
+import { plain } from './power.js';
 import { bake, ANIMALS, PROPS, MADE_OF, PLAYER_COLORS, pillar, arch, hurdle, gemModel, chestModel, cloudModel, Flyer } from './models.js';
 import { hurdleMore, trackCoin, surfboard, barrel, ceiling } from './models-more.js';
 import { clamp } from './gestures.js';
@@ -46,8 +47,7 @@ export class Trip {
     this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 900);
     this.scene.fog = new THREE.Fog(country.sky.low, 90, 235);
     this.sky = makeSky(country); this.scene.add(this.sky);
-    this.scene.environment = light; this.scene.environmentIntensity = 0.85;
-    this.scene.add(new THREE.HemisphereLight(country.sky.top, country.legs[0].colors[0], light ? 0.35 : 2));
+    this.light = light; this.scene.environmentIntensity = 0.85; this.hemi = new THREE.HemisphereLight(country.sky.top, country.legs[0].colors[0], 2); this.scene.add(this.hemi); this.lightUp();
     const sun = this.sun = new THREE.DirectionalLight(country.sky.sun, 3.3);
     sun.target.position.set(0, 0, -30); sun.position.copy(SUNLIGHT).multiplyScalar(75).add(sun.target.position); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.07; sun.shadow.radius = 2.2;
@@ -182,7 +182,20 @@ export class Trip {
   air() { shared.uTime.value = this.t; shared.uTravel.value = this.d; shared.uAir.value.set((this.country.clouds ?? 0.4) * (1 - this.wet), mix(WATER, 15, smooth(0, 1, this.wet))); }
   // Called just before the picture is drawn.
   reflect(renderer) { this.air(); if (this.water.mesh.visible) this.water.mirror(renderer, this.scene, this.camera, this.look.mirror); }
-  useLook(look) { const redo = look.grass !== this.look.grass; this.look = { grass: look.grass, mirror: look.mirror }; if (redo) this.chunks.forEach((c) => this.fillChunk(c, c.at)); }
+  // Light from the whole sky looks best, but it is a lot of work for every dot. Simple pictures use one soft light instead.
+  lightUp() { this.scene.environment = plain.on ? null : this.light; this.hemi.intensity = this.scene.environment ? 0.35 : 2; }
+  // Gets the next big thing ready while everyone waits to take off, one each time it is called, so nothing has to be built in mid-air.
+  warm(renderer, camera = this.camera) {
+    this.first ??= new Set(); this.soon ??= this.list.filter((e) => {
+      if (e.o || !/prop|drift|landmark|animal/.test(e.kind)) return false; const key = e.kind === 'animal' ? 'animal' + e.animal : e.kind === 'landmark' ? 'landmark' + e.name + e.D : WHOLE.has(e.name) ? e.name : e.name + (e.v ?? 0);
+      if (this.first.has(key)) return false; this.first.add(key); return true;
+    });
+    const e = this.soon.shift(); if (!e) return false;
+    const o = this.build(e); if (!o) return true; if (/landmark|animal/.test(e.kind)) e.made = o;        // the others are copied from the cache later
+    const seen = o.visible; o.visible = true; renderer.compile(o, camera, this.scene); o.traverse((m) => { for (const k of ['map', 'emissiveMap']) { const t = m.material?.[k]; if (t?.image?.complete) renderer.initTexture(t); } }); o.visible = seen;
+    return true;
+  }
+  useLook(look) { this.lightUp(); const redo = look.grass !== this.look.grass; this.look = { grass: look.grass, mirror: look.mirror }; if (redo) this.chunks.forEach((c) => this.fillChunk(c, c.at)); }
   makeSwimAndSurf() {
     this.clear = { fog: this.scene.fog.color.clone(), near: this.scene.fog.near, far: this.scene.fog.far };
     this.deep = new THREE.Color(this.country.deep ?? '#1590bd'); this.scene.background = this.deep.clone();
@@ -417,7 +430,8 @@ export class Trip {
   }
   spawn() {
     while (this.next < this.list.length && this.list[this.next].D < this.d + (this.country.horizon ? 262 : 215)) {
-      const e = this.list[this.next++], o = this.build(e);
+      const e = this.list[this.next++]; if (plain.on && (e.kind === 'cloud' || e.kind === 'prop') && this.next % 5 < 2) continue;        // a little less scenery on older computers
+      const o = e.made ?? this.build(e);
       if (!o) continue;
       e.o = o; e.deep = /reef|wreck/.test(e.name ?? '') || this.legs.some((l) => l.type === 'swim' && e.D > l.from && e.D < l.to); o.position.set(e.x ?? 0, e.y ?? 0, -e.D); this.track.add(o); this.live.push(e);
     }
@@ -760,6 +774,7 @@ export class Trip {
   dispose() {
     this.water.dispose(); this.sun.shadow.dispose(); this.steps.material.map.dispose(); shared.uAir.value.set(0, -1000);
     this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if ((o.isMesh || o.isPoints) && o.geometry !== tuft) o.geometry.dispose(); });
+    this.list.forEach((e) => { if (e.made && !e.o) e.made.traverse((q) => q.geometry?.dispose()); });
     this.cache?.forEach((o) => o.traverse((q) => q.geometry?.dispose()));
   }
 }

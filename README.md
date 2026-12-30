@@ -60,7 +60,9 @@ Grown-up keys: **F** full screen, **P** pause, **Esc** back. Arrow keys and spac
 ## On another computer
 
 Copy this whole folder over. It needs Chrome, and macOS 13 or later on a Mac. The first time, right-click **Play.command** and choose Open.
-Slower computers switch to simpler graphics by themselves.
+Older laptops start with a simpler picture and lighter body tracking by themselves, and any computer that struggles steps down as it goes.
+
+**If it is still slow:** on the first screen, set **Picture** to Fast. Plug the laptop in, close other tabs, and check that graphics acceleration is on in Chrome (Settings, then System). **Pretty** always uses the best picture; **Automatic** decides for you.
 
 ## A better voice
 
@@ -87,7 +89,8 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/gestures.js`: how big a flap, tilt, jump or duck has to be. The numbers are at the top.
 - `node --test test/*.test.mjs` checks the movement rules (how bodies are read). It does not check the camera moves.
 - Add `?sim=2` to the address to watch two pretend players. Add `&game=pop,esColor` to choose which mini games **Games** plays.
-- Add `?look=0` (best) to `?look=4` (fastest) to start with a picture quality. It still steps down if the computer is slow.
+- `js/power.js`: decides how strong a computer is, and which body tracker suits it. Add `?power=weak` to see what an older laptop gets.
+- Add `?look=0` (best) to `?look=5` (fastest) to start with a picture quality. It still steps down if the computer is slow.
 - Add `?moves=0` (still) to `?moves=1.5` (most) to set the camera moves for one visit. While it is in the address, the **View** buttons do nothing.
 
 ## Help build it

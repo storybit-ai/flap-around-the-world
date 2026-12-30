@@ -1,5 +1,6 @@
 import { Crowd } from './gestures.js';
 import { actor } from './synth.js';
+import { Tuner } from './power.js';
 
 // The best camera to start with. Any other camera can be picked on the setup screen.
 const score = (label) => {
@@ -34,7 +35,7 @@ export class Camera {
   }
 
   setPeople(n) { this.crowd.setCount(n); this.controls = this.crowd.slots.map((s) => s.body.c); this.ask(); }
-  ask() { this.worker?.postMessage({ type: 'people', people: this.wide ? ROOM : this.crowd.count, wide: this.wide }); }
+  ask() { this.worker?.postMessage({ type: 'people', people: this.wide ? ROOM : this.crowd.count }); this.tuner?.restart(); }
 
   // Watch everyone in the room, not just as many people as there are players, so someone on the couch cannot take a player's place.
   watch(wide) { if (wide === this.wide) return; this.wide = wide; if (wide) { this.room.setCount(ROOM); this.people = this.room.slots.map((s) => s.body.c); } this.ask(); }
@@ -59,7 +60,7 @@ export class Camera {
   async open(id) {
     this.close();
     // Keep this at 30 frames a second. Asking for 60 makes the Pocket 3 send 4K H.264, which macOS cannot decode.
-    const size = { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } };
+    const size = { width: { ideal: this.light ? 640 : 1280, max: 1920 }, height: { ideal: this.light ? 360 : 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } };
     // When the camera is already allowed, go straight to the best one instead of opening the default first.
     if (!id) { const best = (await Camera.list())[0]; if (best?.label) id = best.deviceId; }
     const get = (video) => openStream({ video, audio: false });
@@ -81,32 +82,56 @@ export class Camera {
 
   close() { this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null; this.on = false; this.poses = []; }
 
-  loadTracker(kind = 'full') {
-    return (this.loading ??= new Promise((done, fail) => {
-      this.status = 'loading';
-      this.worker = new Worker(new URL('./pose-worker.js', import.meta.url), { type: 'module' });
-      this.worker.onerror = (e) => { this.status = 'failed'; this.loading = null; fail(new Error(e.message || 'The body tracker could not load. Check the internet connection.')); };
-      this.worker.onmessage = ({ data }) => {
-        if (data.type === 'ready') { this.status = 'ready'; this.delegate = data.on; this.setPeople(this.crowd.count); done(); }
-        if (data.type === 'poses') this.receive(data);
-        if (data.type === 'lighter') this.onLighter?.();
-        if (data.type === 'error') {
-          this.busy = false; console.warn('tracker:', data.message);
-          if (data.fatal) { this.status = 'failed'; this.loading = null; fail(new Error(data.message)); }
-        }
-      };
-      this.worker.postMessage({ type: 'load', people: this.crowd.count, kind });
-    }));
+  // Starts one tracker in a worker of its own.
+  startWorker([kind, on]) {
+    return new Promise((done, fail) => {
+      const w = new Worker(new URL('./pose-worker.js', import.meta.url), { type: 'module' });
+      const stop = (message) => { w.terminate(); fail(new Error(message)); };
+      w.onerror = (e) => stop(e.message || 'The body tracker could not load. Check the internet connection.');
+      w.onmessage = ({ data }) => { if (data.type === 'ready') done(w); if (data.type === 'error') stop(data.message); };
+      w.postMessage({ type: 'load', people: this.wide ? ROOM : this.crowd.count, kind, on });
+    });
+  }
+  // Puts a tracker to work. The old one keeps going until this moment, so nobody is lost while a new one loads.
+  use(worker, [kind, on]) {
+    this.worker?.terminate(); this.worker = worker; this.busy = false; this.delegate = on; this.kind = kind; this.tuner.restart();
+    worker.onerror = (e) => { console.warn('tracker:', e.message); this.busy = false; };
+    worker.onmessage = ({ data }) => {
+      if (worker !== this.worker) return;
+      if (data.type === 'poses') { this.receive(data); if (!this.wide && !this.swapping) { const way = this.tuner.time(data.ms); if (way) this.swap(way); } }      // looking for a whole roomful is always slower, so that does not count
+      if (data.type === 'error') { this.busy = false; console.warn('tracker:', data.message); }
+    };
+    this.ask();
+  }
+  async swap(way) {
+    this.swapping = true;
+    try { this.use(await this.startWorker(way), way); if (this.tuner.done) this.onSettled?.(way); }
+    catch (e) { console.warn('That tracker would not start, so the old one stays.', e); this.tuner.done = true; }
+    this.swapping = false;
+  }
+  // ways: which trackers to try, best first. See power.js.
+  loadTracker(ways) {
+    return (this.loading ??= (async () => {
+      this.status = 'loading'; this.tuner = new Tuner(ways); let last;
+      for (const way of ways) {
+        try { this.use(await this.startWorker(way), way); this.tuner.at = ways.indexOf(way); this.status = 'ready'; this.setPeople(this.crowd.count); return; }
+        catch (e) { last = e; console.warn('This tracker would not start:', way.join(' '), e.message); }
+      }
+      this.status = 'failed'; this.loading = null; throw last;
+    })());
   }
 
   loop() {
-    const stream = this.stream;
+    const stream = this.stream; let sent = 0;
     const tick = async () => {
       if (this.stream !== stream || !stream) return;
-      if (!this.busy && this.status === 'ready' && this.video.readyState >= 2) {
-        this.busy = true;
+      const now = performance.now(), rest = this.light ? Math.max(40, this.ms * 1.3) : 0;       // on an older computer, leave time to draw the game too
+      if (this.busy && now - sent > 5000 && !this.swapping) { const way = this.tuner.stuck(); if (way) this.swap(way); else { this.busy = false; sent = now; } }      // the first frame can take a few seconds, but not this long
+      if (!this.busy && this.status === 'ready' && this.video.readyState >= 2 && now - sent >= rest) {
+        this.busy = true; sent = now;
         try {
-          const bitmap = await createImageBitmap(this.video);
+          const small = this.light && this.video.videoWidth > 640;
+          const bitmap = await (small ? createImageBitmap(this.video, { resizeWidth: 640, resizeHeight: Math.round(640 * this.video.videoHeight / this.video.videoWidth), resizeQuality: 'low' }) : createImageBitmap(this.video));
           this.worker.postMessage({ type: 'frame', bitmap, t: performance.now() }, [bitmap]);
         } catch { this.busy = false; }
       }

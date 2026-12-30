@@ -1,5 +1,6 @@
 // Everything in the world is built from simple rounded shapes, then given a surface: fur, rock, leaf, ice...
 import * as THREE from 'three';
+import { plain } from './power.js';
 import { surface, KINDS, LUMPS, noise3, mix, smooth } from './surfaces.js';
 
 const G = {
@@ -7,20 +8,23 @@ const G = {
   rock: chiselled(),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 20, 3), taper: new THREE.CylinderGeometry(0.55, 1, 1, 20, 6), cone: new THREE.ConeGeometry(1, 1, 18, 5),
 };
+// The same shapes with fewer corners, for older computers.
+const LOW = { ...G, ball: new THREE.IcosahedronGeometry(1, 2), lump: new THREE.IcosahedronGeometry(1, 2), rock: chiselled(2), cyl: new THREE.CylinderGeometry(1, 1, 1, 12, 1), taper: new THREE.CylinderGeometry(0.55, 1, 1, 12, 2), cone: new THREE.ConeGeometry(1, 1, 12, 2) };
+const shapes = () => (plain.on ? LOW : G);
 // A ball with flat facets and worn edges.
-function chiselled() {
+function chiselled(detail = 6) {
   const faces = [], flat = new THREE.IcosahedronGeometry(1, 0).attributes.position, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < flat.count; i += 3) { a.fromBufferAttribute(flat, i); b.fromBufferAttribute(flat, i + 1); c.fromBufferAttribute(flat, i + 2); faces.push(a.clone().add(b).add(c).normalize()); }
-  const g = new THREE.IcosahedronGeometry(1, 6), p = g.attributes.position;
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const r = 0.7947 / Math.max(...faces.map((f) => f.dot(v))); v.multiplyScalar(mix(r, 0.92, 0.2)); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return g;
 }
 // A box with soft edges, and enough corners inside it to be bent out of shape.
 const boxes = new Map();
 function softBox(w, h, d) {
-  const key = [w, h, d].map((n) => n.toFixed(3)).join();
+  const key = [w, h, d].map((n) => n.toFixed(3)).join() + plain.on;
   if (!boxes.has(key)) {
-    const size = [w, h, d], n = size.map((k) => 3 + Math.min(12, Math.floor(k / 1.1))), r = Math.min(0.12, Math.min(w, h, d) * 0.36), g = new THREE.BoxGeometry(1, 1, 1, ...n), p = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3();
+    const size = [w, h, d], n = size.map((k) => 3 + (plain.on ? Math.min(3, Math.floor(k / 4)) : Math.min(12, Math.floor(k / 1.1)))), r = Math.min(0.12, Math.min(w, h, d) * 0.36), g = new THREE.BoxGeometry(1, 1, 1, ...n), p = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       const at = [p.getX(i), p.getY(i), p.getZ(i)], core = at.map((q, k) => { const j = Math.round((q + 0.5) * n[k]), e = size[k] / 2 - r; return j <= 1 ? -e : j >= n[k] - 1 ? e : mix(-e, e, (j - 1) / (n[k] - 2)); });
       v.set(...at.map((q) => (Math.abs(q) > 0.499 ? Math.sign(q) : 0))).normalize(); N.setXYZ(i, v.x, v.y, v.z); p.setXYZ(i, core[0] + v.x * r, core[1] + v.y * r, core[2] + v.z * r);
@@ -40,7 +44,7 @@ const painted = surface(), hero = surface({ rim: 0.55, rides: true }), furry = s
 
 // One piece: shape, color, size, position, rotation.
 export function P(shape, color, s, p = [0, 0, 0], r = [0, 0, 0]) {
-  const size = Array.isArray(s) ? s : [s, s, s], m = new THREE.Mesh(shape === 'box' ? softBox(...size) : G[shape], mat(color));
+  const size = Array.isArray(s) ? s : [s, s, s], m = new THREE.Mesh(shape === 'box' ? softBox(...size) : shapes()[shape], mat(color));
   if (shape !== 'box') m.scale.set(...size);
   m.userData = { shape, reach: shape === 'box' ? size.map((k) => k / 1.7) : /cyl|taper|cone/.test(shape) ? [1, 0.6, 1] : [1, 1, 1] };
   m.position.set(...p); m.rotation.set(...r);
@@ -60,7 +64,7 @@ export function bake(g, kind = 'fur', glow = false) {
   for (const part of parts) {
     const o = part.o, shape = o.userData.shape, tint = '#' + o.material.color.getHexString();
     const made = tint === '#17202e' ? 'shiny' : tint === '#f7e2ae' ? 'bark' : kind === 'rock' && shape === 'ball' ? 'cloud' : kind === 'plant' ? (/ball/.test(shape) ? 'leaf' : 'bark') : kind === 'chest' ? (tint === '#ffc62e' ? 'gold' : /rock/.test(shape) ? 'shiny' : 'wood') : kind;
-    const lump = LUMPS[made], geo = lump && shape === 'ball' ? G.lump : o.geometry, src = geo.index ? geo.toNonIndexed() : geo, a = src.attributes.position, b = src.attributes.normal;
+    const lump = LUMPS[made], geo = lump && shape === 'ball' ? shapes().lump : o.geometry, src = geo.index ? geo.toNonIndexed() : geo, a = src.attributes.position, b = src.attributes.normal;
     turn.getNormalMatrix(o.matrixWorld); c.copy(o.material.color);
     const s = KINDS[made], big = Math.max(...o.scale.toArray()), amp = lump ? lump[0] * Math.min(1, (shape === 'box' ? 1 : Math.min(...o.scale.toArray())) * 0.6) : 0; lumpy ||= !!lump;
     for (let i = 0; i < a.count; i++) {
@@ -264,12 +268,13 @@ export function hurdle(kind, w) {
 }
 
 export const coinModel = () => {
+  const round = plain.on ? 16 : 36;
   const star = new THREE.Shape();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.2 : 0.44, a = i * Math.PI / 5 + Math.PI / 2; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
   const glow = (color, emissive, up) => new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: up, metalness: 0.35, roughness: 0.22 });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.16, 36), glow('#ffc21a', '#ffb000', 0.3)); disc.rotation.x = Math.PI / 2;
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.16, round), glow('#ffc21a', '#ffb000', 0.3)); disc.rotation.x = Math.PI / 2;
   const mark = new THREE.Mesh(new THREE.ExtrudeGeometry(star, { depth: 0.24, bevelEnabled: false }), glow('#fff3b0', '#ffd75a', 0.75)); mark.position.z = -0.12;
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 10, 36), disc.material); [disc, mark, edge].forEach((m) => { m.castShadow = true; });
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, plain.on ? 5 : 10, round), disc.material); [disc, mark, edge].forEach((m) => { m.castShadow = true; });
   return group(disc, mark, edge);
 };
 export const gemModel = () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), new THREE.MeshStandardMaterial({ color: '#ff4fa0', emissive: '#ff1f86', emissiveIntensity: 0.75, metalness: 0.1, roughness: 0.06, flatShading: true })); m.scale.y = 1.25; return group(m); };

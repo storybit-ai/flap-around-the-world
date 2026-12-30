@@ -1,6 +1,7 @@
 // Animals, scenery and obstacles for the North Pole, New York, Egypt and Hawaii.
 // Importing this file adds them to the lists in models.js.
 import * as THREE from 'three';
+import { plain } from './power.js';
 import { shared, WATER } from './surfaces.js';
 import { P, group, bake as glue, ANIMALS, PROPS, PILLARS, MADE_OF, coinModel } from './models.js';
 
@@ -144,10 +145,12 @@ export function hurdleMore(kind, w) {
   return null;
 }
 
+const bright = new THREE.MeshBasicMaterial({ vertexColors: true });        // always easy to spot, whatever the light
 // A smaller coin. With more than one player, the rim shows whose coin it is.
 export function trackCoin(color) {
   const g = group(coinModel());
-  if (color) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.17, 6, 20), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.35 })); g.add(rim); }
+  if (color) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.17, plain.on ? 4 : 6, plain.on ? 14 : 20), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.35 })); g.add(rim); }
+  if (plain.on) { const one = group(glue(g, 'paint')); one.children[0].material = bright; one.scale.setScalar(0.62); return one; }        // one object to draw instead of four
   g.scale.setScalar(0.62); return g;
 }
 export const surfboard = (color) => bake(group(P('ball', color, [0.5, 0.09, 1.55], [0, 0, 0]), P('ball', '#ffffff', [0.14, 0.11, 1.4], [0, 0, 0]), P('cone', '#16274a', [0.06, 0.4, 0.22], [0, -0.2, 1.1], [Math.PI, 0, 0])), 'paint');

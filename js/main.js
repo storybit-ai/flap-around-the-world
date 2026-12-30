@@ -14,6 +14,8 @@ import { PROFILES, MAX_PLAYERS, seat } from './profiles.js';
 import { Tunnels } from './bonus.js';
 import { Claim, Pilot, Tallest, leftToRight } from './pilot.js';
 import { SAY, raise } from './words.js';
+import { power, WAYS } from './power.js';
+import { setPlain } from './surfaces.js';
 
 const params = new URLSearchParams(location.search);
 // How much the camera swoops: 0 is steady, 1 swoopy, 1.4 extra swoopy. Grown-ups choose it on the setup screen ("View");
@@ -21,14 +23,14 @@ const params = new URLSearchParams(location.search);
 const lively = () => Math.max(0, Math.min(1.5, (params.has('moves') ? +params.get('moves') : +set.moves) || 0));
 const SIM = params.has('sim') ? Math.max(1, Math.min(MAX_PLAYERS, +params.get('sim') || 1)) : 0;   // pretend players, for testing
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('flap.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('flap.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const set = { spot: 'front', players: '1', pace: '0.72', moves: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1', voice: true, music: true, camera: null, ...store.get('settings', {}) };
+const set = { spot: 'front', players: '1', pace: '0.72', moves: matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1', voice: true, music: true, camera: null, picture: 'auto', ...store.get('settings', {}) };
 const passport = store.get('passport', {});
 const records = store.get('records', {});              // per person: { coins, tunnel }
 const count = () => +set.players;
 let who = [];                                          // who[i] is the profile id in seat i
 const save = () => store.set('settings', set);
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#world'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('#world'), antialias: power !== 'none', powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.98;
 const film = new Film(renderer);
 const globe = new Globe(), camera = new Camera($('#video')), keys = new Keys(), hands = new Hands($('#hands'));
@@ -38,17 +40,23 @@ let solo = null, trip = null, place = null, screen = 'setup', view = globe, paus
 
 // Picture quality steps down by itself on slower computers, and the choice is remembered.
 // mirror: how sharp reflections are. grass: how much of it. film: glow, sunbeams and color grading.
-const LOOKS = [{ dots: 1.5, shadows: 2048, mirror: 0.5, grass: 1, film: true }, { dots: 1, shadows: 2048, mirror: 0.4, grass: 0.7, film: true }, { dots: 1, shadows: 1024, mirror: 0, grass: 0.35, film: true }, { dots: 0.8, shadows: 0, mirror: 0, grass: 0, film: false }, { dots: 0.6, shadows: 0, mirror: 0, grass: 0, film: false }];
-let look = Math.min(LOOKS.length - 1, params.has('look') ? +params.get('look') : store.get('look2', 0)), pace = 16, jank = 0;
+// plain: simple surfaces and fewer corners, drawn a steady 30 times a second, which leaves room for tracking bodies.
+const LOOKS = [{ dots: 1.5, shadows: 2048, mirror: 0.5, grass: 1, film: true }, { dots: 1, shadows: 2048, mirror: 0.4, grass: 0.7, film: true }, { dots: 1, shadows: 1024, mirror: 0, grass: 0.35, film: true }, { dots: 1, shadows: 0, mirror: 0, grass: 0.15, film: false, plain: true }, { dots: 0.75, shadows: 0, mirror: 0, grass: 0, film: false, plain: true }, { dots: 0.5, shadows: 0, mirror: 0, grass: 0, film: false, plain: true }];
+const PLAIN = 3, BEAT = 1000 / 30;
+// Older laptops start light. Everyone starts from what suited this computer last time, unless a grown-up chose Fast or Pretty.
+const firstLook = () => (params.has('look') ? +params.get('look') : set.picture === 'pretty' ? 0 : Math.max(set.picture === 'fast' ? PLAIN : 0, store.get('look3', power === 'strong' ? 0 : power === 'weak' ? PLAIN : LOOKS.length - 1)));
+let look = Math.max(0, Math.min(LOOKS.length - 1, firstLook() || 0)), pace = 16, jank = 0, settle = 0;
+setPlain(!!LOOKS[look].plain); camera.light = power !== 'strong' || set.picture === 'fast';
 function useLook() {
-  const q = LOOKS[look]; renderer.shadowMap.enabled = q.shadows > 0;
+  const q = LOOKS[look]; setPlain(!!q.plain); camera.light = power !== 'strong' || !!q.plain; globe.scene.environmentIntensity = q.plain ? 0.6 : 0.8; pace = 16; jank = 0; settle = 1500; renderer.shadowMap.enabled = q.shadows > 0;
   if (trip) { trip.useLook(q); trip.sun.castShadow = q.shadows > 0; if (q.shadows) { trip.sun.shadow.mapSize.set(q.shadows, q.shadows); trip.sun.shadow.map?.dispose(); trip.sun.shadow.map = null; } }
   resize();
 }
 function watchSpeed(ms) {
-  if (screen !== 'trip' || paused || ms > 400) { jank = 0; return; }        // ignore background tabs
-  pace += 0.05 * (ms - pace); jank = pace > 26 ? jank + ms : 0;
-  if (jank > 2500 && look < LOOKS.length - 1) { look++; jank = 0; pace = 16; store.set('look2', look); useLook(); }
+  if (document.hidden || paused || ms > 3000) { jank = 0; return; }
+  if (settle > 0) { settle -= Math.min(ms, 400); return; }                    // a new place, or a new quality, is always slow for a moment
+  const q = LOOKS[look], late = q.plain ? 45 : 26; pace += 0.05 * (Math.min(ms, 400) - pace); jank = pace > late ? jank + ms : 0;
+  if (jank > 1800 && look < LOOKS.length - 1 && set.picture !== 'pretty') { look = look < PLAIN && pace > 45 ? PLAIN : look + 1; if (!params.has('look')) store.set('look3', look); useLook(); }
 }
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, LOOKS[look].dots)); renderer.setSize(innerWidth, innerHeight, false);
@@ -68,8 +76,12 @@ document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click',
   if (seg.dataset.set === 'sound') set[b.dataset.v] = !set[b.dataset.v]; else set[seg.dataset.set] = b.dataset.v;
   if (seg.dataset.set === 'players') camera.setPeople(+set.players);
   if (seg.dataset.set === 'spot') camera.crowd.slots.forEach((s) => { s.x = null; s.body.reset(); });
+  if (seg.dataset.set === 'picture') { store.set('look3', undefined); look = Math.min(LOOKS.length - 1, firstLook()); useLook(); }
   save(); paintSettings();
 }));
+// Which body trackers to try, starting with the one that worked best on this computer before.
+const trackers = () => { const ways = WAYS[camera.light ? 'weak' : 'strong'], best = store.get('tracker2', null), at = best ? ways.findIndex((w) => w.join() === best) : -1; return at > 0 ? ways.slice(at) : ways; };
+if (power === 'none') $('#camMsg').textContent = 'This browser is not using the graphics chip, so the game will be slow. In Chrome, open Settings, then System, and turn on graphics acceleration.';
 const camMsg = (t) => { $('#camMsg').textContent = t; };
 async function openCamera(id) {
   $('#camOn').hidden = true; camMsg('Opening the camera…');
@@ -77,7 +89,7 @@ async function openCamera(id) {
     const got = await camera.open(id);
     $('#camRow').hidden = false; $('#camPick').replaceChildren(...got.devices.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === got.id)));
     set.camera = got.id; save(); camMsg('Loading body tracking. The first time takes a moment…');
-    camera.setPeople(+set.players); await camera.loadTracker(store.get('tracker', 'full')); $('#start').disabled = false; camMsg('Players stand 8 to 10 feet from the camera.');
+    camera.setPeople(+set.players); await camera.loadTracker(trackers()); $('#start').disabled = false; camMsg('Players stand 8 to 10 feet from the camera.');
   } catch (e) {
     console.warn(e); $('#camOn').hidden = false; $('#camOn').textContent = 'Try again';
     camMsg(e.name === 'NotAllowedError' ? 'The browser is not allowed to use the camera. Click the camera icon in the address bar and choose Allow.'
@@ -360,10 +372,16 @@ function draw() {
   view.reflect?.(renderer);
   if (LOOKS[look].film) film.render(view.scene, view.camera, { rush: view.rush, mood: view.country?.mood, sun: view.sunAt }); else { renderer.setRenderTarget(null); renderer.render(view.scene, view.camera); }
 }
-let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); watchSpeed(now - last); const dt = Math.min(0.05, (now - last) / 1000); last = now; try { if (dt > 0) step(dt); draw(); } catch (e) { console.error(e); } }      // one bad frame must never stop the game
+let last = performance.now(), turn = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const q = LOOKS[look], ms = now - last;
+  if (q.plain && ms < BEAT - 4) return;                                        // an even 30 a second feels smoother than a wobbly 40
+  watchSpeed(ms); const dt = Math.min(q.plain ? 0.1 : 0.05, ms / 1000); last = now; turn++;
+  // One bad frame must never stop the game. While the camera picture is what matters, a simple globe turns more slowly behind it.
+  try { if (dt > 0) step(dt); if (!q.plain || view !== globe || !/setup|ready|who|call/.test(screen) || turn % 3 === 0) draw(); if (screen === 'trip' && trip?.state === 'ready') trip.warm(renderer); } catch (e) { console.error(e); }
+}
 
-camera.onLighter = () => store.set('tracker', 'lite');
+camera.onSettled = (way) => store.set('tracker2', way.join());
 paintSettings(); show('setup'); camera.setPeople(+set.players);
 if (SIM) { set.players = String(SIM); camera.setPeople(SIM); paintSettings(); $('#start').disabled = false; $('#camOn').hidden = true; }
 if (params.has('debug')) window.flap = { step, draw, camera, keys, puzzles, globe, set, records, hands, playGames, playSolo, rollCall, sit, get call() { return call; }, get who() { return who; }, get solo() { return solo; }, passport, pics, fly, toTravel, renderer, watchSpeed, get look() { return look; }, get trip() { return trip; }, get screen() { return screen; }, get controls() { return controls; } };

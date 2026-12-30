@@ -1,5 +1,6 @@
 // The solo bonus round: one player flies through a cave, around rock pillars: left, right, over and under. How far can you go?
 import * as THREE from 'three';
+import { plain } from './power.js';
 import { skyLight, SUNLIGHT } from './sky.js';
 import { P, bake, group, Flyer } from './models.js';
 import { clamp } from './gestures.js';
@@ -47,7 +48,7 @@ export class Tunnels {
     this.zip = lively * clamp(0.3 + 0.7 * pace, 0.75, 1.25); this.punch = this.kick = this.tilt = this.lean = 0;       // a gentler helping of the trip's camera moves
     Object.assign(this, { pace, emit, d: 0, v: 0, t: 0, score: 0, hearts: HEARTS, state: 'ready', y: 6, vy: 0, x: 0, vx: 0, bump: 0, dive: 0, lift: 0, flaps: 0, jumps: 0, next: 0, part: -1, gates: [], parts: [], stars: [], kinds: [] });
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 900); const air = new THREE.Color('#80597c'); this.scene.background = air; this.scene.fog = new THREE.Fog(air, 34, SEE - 12);
-    this.scene.add(new THREE.HemisphereLight('#fff1e0', '#b99ad6', 2.1)); if (renderer) { this.scene.environment = skyLight(renderer, LOOK); this.scene.environmentIntensity = 0.7; }
+    this.scene.add(new THREE.HemisphereLight('#fff1e0', '#b99ad6', 2.1)); if (renderer && !plain.on) { this.scene.environment = skyLight(renderer, LOOK); this.scene.environmentIntensity = 0.7; }
     const sun = new THREE.DirectionalLight('#ffe2b8', 1.5); sun.position.copy(SUNLIGHT).multiplyScalar(60);
     const fill = new THREE.DirectionalLight('#fff3e2', 1.7); fill.position.set(10, 20, 40); this.scene.add(sun, fill); this.camera.layers.enable(1);
     this.track = new THREE.Group(); this.scene.add(this.track);

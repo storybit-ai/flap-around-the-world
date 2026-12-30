@@ -26,7 +26,7 @@ button:focus-visible, select:focus-visible { outline: 4px solid var(--ink); outl
 .card { width: min(560px, 48vw); flex: none; margin: auto 0; background: #fff; border-radius: 22px; padding: 22px 24px; position: relative; font-size: 18px; box-shadow: 0 10px 0 rgb(22 39 74 / .22); display: grid; gap: 13px; }
 .card::before { content: ""; position: absolute; inset: -9px; z-index: -1; border-radius: 30px; background: var(--mail); background-size: auto; }
 .card { isolation: auto; }
-.view { position: relative; aspect-ratio: 16/9; width: 100%; max-height: clamp(110px, calc(94vh - 440px), 38vh); background: #dcecf8; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
+.view { position: relative; aspect-ratio: 16/9; width: 100%; max-height: clamp(110px, calc(94vh - 490px), 38vh); background: #dcecf8; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
 .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .view .big { font-size: 24px; position: relative; } .view p { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 6px; background: rgb(255 255 255 / .92); font-size: 16px; line-height: 1.25; font-weight: 600; } .view p:empty { display: none; }
 .line { border: 0; padding: 0; display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 12px; min-width: 0; }
@@ -152,3 +152,4 @@ body[data-screen=puzzle] .scores { zoom: .58; z-index: 6; }
 #splash.go { animation: plunge 1.15s ease-out both; } #splash.go::before { animation: spray 1.15s ease-out both; }
 @keyframes plunge { 0% { opacity: 0; clip-path: circle(4% at 50% 66%); } 17% { opacity: 1; clip-path: circle(85% at 50% 66%); } 38% { opacity: 1; clip-path: circle(120% at 50% 60%); } 100% { opacity: 0; clip-path: circle(120% at 50% 60%); } }
 @keyframes spray { from { transform: translateY(30%) scale(.7); } to { transform: translateY(-26%) scale(1.25); } }
+@media (max-height: 820px) { #setup { padding-top: 2vh; padding-bottom: 2vh; } .card { gap: 8px; padding: 16px 22px; } .view { max-height: clamp(110px, calc(94vh - 450px), 38vh); } .seg button { padding: 7px 8px 4px; } .card select { padding: 6px 10px; } .go .big { font-size: 24px; } }
