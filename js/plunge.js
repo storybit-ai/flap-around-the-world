@@ -34,3 +34,6 @@ export function plungePath(from, top, low = 1.5) {
   const at = (q) => { q = Math.min(length, Math.max(0, q)); let a = 0, b = pts.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (pts[m].s <= q) a = m; else b = m; } const k = (q - pts[a].s) / (pts[b].s - pts[a].s || 1), mix = (n) => pts[a][n] + (pts[b][n] - pts[a][n]) * k; return { D: mix('D'), B: mix('B'), tilt: mix('tilt') }; };
   return { length, at, from, to: end.D, rest: end.B, pull: 2.5 + 8 * DOWN + fall };        // pull: where the pull-up starts
 }
+
+// A waterfall: how far out from the edge the water is after it has fallen this many meters. The way down stays just outside it.
+export const spout = (fall) => Math.min(7, 2.6 * Math.sqrt(Math.max(0, fall))) + 0.05 * Math.max(0, fall);

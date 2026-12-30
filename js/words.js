@@ -28,6 +28,7 @@ export const SHAPES = { circle: '<circle cx="50" cy="50" r="38"/>', square: '<pa
 export const ANIMAL_WORDS = {
   kangaroo: ['kangaroo', 'el canguro'], koala: ['koala', 'el koala'], penguin: ['penguin', 'el pingüino'], seal: ['seal', 'la foca'], whale: ['whale', 'la ballena'], flamingo: ['flamingo', 'el flamenco'], condor: ['condor', 'el cóndor'],
   polarbear: ['polar bear', 'el oso polar'], reindeer: ['reindeer', 'el reno'], pigeon: ['pigeon', 'la paloma'], squirrel: ['squirrel', 'la ardilla'], camel: ['camel', 'el camello'], donkey: ['donkey', 'el burro'], dolphin: ['dolphin', 'el delfín'], turtle: ['turtle', 'la tortuga'],
+  monkey: ['monkey', 'el mono'], boa: ['snake', 'la serpiente'], sloth: ['sloth', 'el perezoso'], macaw: ['macaw', 'el guacamayo'], riverdolphin: ['pink dolphin', 'el delfín rosado'],
 };
 export const ask = {
   mix: (a, b) => `What do ${a} and ${b} make?`, made: (a, b, c) => `${a} and ${b} make ${c}!`, shape: (s) => `Find the ${s}!`, letter: (k) => `What letter does ${ANIMAL_WORDS[k][0]} start with?`,
