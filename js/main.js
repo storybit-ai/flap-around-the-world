@@ -206,12 +206,21 @@ $('.tags').addEventListener('click', (e) => { const t = e.target.closest('[data-
 $('#again').onclick = toTravel;
 
 // --- the trip ----------------------------------------------------------------
-let hintT = 0, friendT = 0;
+let hintT = 0, friendT = 0, cardMoves = 0;
+// The fact card sits at the left, up high or down low: wherever the player on that side is not. It moves once at most, because
+// it has to be read, and turns see-through while anybody is behind it, so they can always see themselves and their coins.
+const spot = new THREE.Vector3();
+function placeCard(first) {
+  const card = $('.friend'), c = card.classList, at = trip.players.map((p) => { p.fig.g.getWorldPosition(spot).project(trip.camera); return { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight }; });
+  const low = at.reduce((a, b) => (b.x < a.x ? b : a)).y / innerHeight;
+  if (first) c.toggle('up', low > 0.61); else { const up = low > (c.contains('up') ? 0.565 : 0.65); if (up !== c.contains('up') && cardMoves++ < 2) c.toggle('up', up); }
+  const top = card.offsetTop, reach = innerHeight * 0.09; c.toggle('thin', at.some((p) => p.x - reach < card.offsetLeft + card.offsetWidth && p.y + reach > top && p.y - reach < top + card.offsetHeight));
+}
 function hint({ kind, words, now = false }) { const h = $('.hint'); $('.disc', h).innerHTML = figure(kind); $('strong', h).textContent = words; h.classList.add('show'); hintT = words === 'Jump!' ? 1.3 : now ? 2.6 : 4.2; say(words, { now: now && friendT < 1 }); }       // urgent hints never cut off an animal fact
 const ON = {
   hint, plunge: () => { const s = $('#splash'); s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); }, flap: sfx.flap, jump: sfx.jump, land: sfx.land, bump: sfx.bump, coin: (p) => { sfx.coin(); score(p); }, gem: (p) => { sfx.gem(); score(p); }, takeoff: () => { sfx.jump(); sfx.flap(); }, leg: () => {}, stroke: sfx.stroke, splash: sfx.splash, slow: sfx.slow, snap: sfx.whoosh,
   spill({ p }) { sfx.spill(); score(p); const el = $('.scores').children[p.i]; el.classList.add('ouch'); setTimeout(() => el.classList.remove('ouch'), 500); },
-  animal(a) { $('.friend img').src = pics[a.animal]; $('.friend strong').textContent = a.name; $('.friend p').textContent = a.fact; $('.friend').classList.add('show'); friendT = 8; sfx.friend(); say(`${a.name}! ${a.fact}`, { now: true }); },
+  animal(a) { $('.friend img').src = pics[a.animal]; $('.friend strong').textContent = a.name; $('.friend p').textContent = a.fact; $('.friend').classList.add('show'); friendT = 8; cardMoves = 1; placeCard(true); sfx.friend(); say(`${a.name}! ${a.fact}`, { now: true }); },
   arrive,
 };
 function score(p) { const el = $('.scores').children[p.i]; $('b', el).textContent = p.coins; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
@@ -396,7 +405,7 @@ function step(dt) {
     const still = paused || lonely > 3.5;
     if (!still) { trip?.update(dt, controls); puzzles.update(dt, controls, hands.dots.map((d, i) => (puzzles.vote ? reach(controls[i], puzzles.vote.tiles) : d.on))); }
     hintT -= dt; friendT -= dt;
-    if (hintT < 0) $('.hint').classList.remove('show'); if (friendT < 0) $('.friend').classList.remove('show');
+    if (hintT < 0) $('.hint').classList.remove('show'); if (friendT < 0) $('.friend').classList.remove('show'); if (friendT > 0 && screen === 'trip' && trip) placeCard();
     if (trip) [...$('.way').children].forEach((el, i) => { const l = trip.legs[i]; el.style.setProperty('--p', Math.max(0, Math.min(1, (trip.d - l.from) / l.len)) * 100); });
     if (trip) $('.plane').style.left = `${trip.d / trip.total * 100}%`;
     if (!useKeys) drawBodies($('#mini'), controls, camera.aspect);

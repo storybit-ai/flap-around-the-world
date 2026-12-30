@@ -9,3 +9,8 @@ test('no class has two methods with the same name', async () => {
     assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], `${f}: ${part.split(/\W/)[0]}`);
   }
 });
+// Every place's moving things share one hook. When maps called it in different ways, the Amazon crashed.
+test('things along the way are moved from one place only, with everything they need', async () => {
+  const calls = [...(await readFile(new URL('../js/world.js', import.meta.url), 'utf8')).matchAll(/userData\.move\?\.\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(calls, ['this.t, e, this, dt']);
+});

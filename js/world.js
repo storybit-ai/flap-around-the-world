@@ -751,7 +751,7 @@ export class Trip {
       if (this.live[n].kind !== 'drift') this.live[n].o.visible = this.live[n].deep ? this.wet > 0.5 : this.live[n].kind !== 'scene' || this.wet < 0.5;       // the reef stays out of sight until you are under
       const e = this.live[n], z = e.s === undefined ? this.d - e.D : this.went - e.s, o = e.o;
       if (z > (/coin|gem/.test(e.kind) ? 5 : e.kind === 'crane' ? 34 : e.kind === 'scene' ? 44 + (e.ahead ?? 0) + (e.wide ?? 0) * 0.6 : e.kind === 'landmark' ? 30 : Math.max(16, this.eye.z + 3)) || e.gone) { this.track.remove(o); o.userData.drop?.(); if (e.name === 'cliffs') o.traverse((m) => m.geometry?.dispose()); this.live.splice(n, 1); if (/pillar|arch|hurdle|animal|landmark/.test(e.kind)) o.traverse((q) => q.geometry?.dispose()); continue; }
-      o.userData.move?.(this.t);        // cabins on the lift, people waving
+      o.userData.move?.(this.t, e, this, dt);        // cabins on the lift, people waving, creatures in the trees
       if (e.kind === 'coin' || e.kind === 'gem') {
         o.rotation.y = this.t * 3 + e.D * 0.25;
         if (z < -17 || z > step + 3) continue;
@@ -768,10 +768,7 @@ export class Trip {
           this.burst(o.position.x, oy, -best.ahead, gem ? ['#ff4fa0', '#ffffff', '#ffc62e'] : ['#ffd84a', '#ffffff'], gem ? 18 : 5, gem ? 7 : 4);
           this.emit(gem ? 'gem' : 'coin', best);
         }
-      } else if (e.kind === 'wild') {
-        o.userData.move?.(this.t, e, this, dt);
       } else if (e.kind === 'pillar' || e.kind === 'arch') {
-        o.userData.move?.(this.t);
         if (z < -6 || z > 5) continue;
         if (e.kind === 'arch' && !e.slowed && z > -0.4 - this.v * 0.15) { e.slowed = true; if (this.players.some((p) => p.y < e.h - 0.5)) this.slowmo(0.55, 0.32, 7); }      // flying under: slow... then snap!
         for (const p of this.players) {
