@@ -24,9 +24,9 @@ export function portraits() {
   scene.add(new THREE.HemisphereLight('#ffffff', '#c9d6e8', 2.4)); const s = new THREE.DirectionalLight('#fff4dc', 2.4); s.position.set(-3, 5, 6); scene.add(s);
   for (const [k, make] of Object.entries(ANIMALS)) {
     const a = make(), g = group(a.body); if (k !== 'whale') a.move(0.35);
-    a.body.rotation.set(/cockatoo|albatross|condor|pigeon|nene/.test(k) ? 0.75 : 0.06, -0.62, 0); scene.add(g);
+    a.body.rotation.set(/cockatoo|albatross|condor|pigeon|nene|eagle/.test(k) ? 0.75 : 0.06, -0.62, 0); scene.add(g);
     const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    const wide = k === 'whale' ? 0.4 : /cockatoo|albatross|condor|pigeon|nene/.test(k) ? 0.46 : 0.52, span = Math.max(size.x, size.y) * wide / Math.tan(13 * Math.PI / 180);
+    const wide = k === 'whale' ? 0.4 : /cockatoo|albatross|condor|pigeon|nene|eagle/.test(k) ? 0.46 : 0.52, span = Math.max(size.x, size.y) * wide / Math.tan(13 * Math.PI / 180);
     cam.position.set(c.x, c.y + span * 0.12, c.z + span); cam.lookAt(c); r.render(scene, cam);
     out[k] = r.domElement.toDataURL(); scene.remove(g);
   }

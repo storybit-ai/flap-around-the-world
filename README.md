@@ -23,6 +23,7 @@ It needs the internet when it opens, to load the 3D and body-tracking code. Came
 | Jump, on foot | Hop over things, and take off again |
 | Under the sea | You swim by yourself. Stand tall for up, bend down for down |
 | Arms out, on a wave | Surf. Lean to steer |
+| Arms out, on a snowboard | Lean to carve. Bend down to go faster and slide under things. Ramps launch you by themselves |
 | Point and hold still | Choose something. On the map, the tallest player picks |
 
 **Who is playing:** each player points at their own name. That sets their color, and coins and tunnel records are saved under it. If someone does not choose, the game fills them in after about 14 seconds.
@@ -89,6 +90,8 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/rooftops.js`: New York's roofs, vents, cranes and skyscraper. What is on each roof is in `planRoofs` in `js/world.js`. `js/plunge.js` works out where the gaps are and the line of the dive.
 - `js/places.js`: New York's streets and buildings, the bridge, and Hawaii's cliffs. The photographs on them are in `art/`.
 - `js/world.js`: the trip itself. The camera moves are in `placeCamera` (chase, lag, low skim, banking, wide view), and the slow motion in `slowmo`, `warp` and `launch`. Their limits are written beside them.
+- `js/slope.js`: the Swiss mountain as numbers: how it falls, the ramps, the half-pipe, the ice cave, and where the trees, logs, gates and coins go. `RAMPS` holds the jumps. A country with `slope: true` uses it, and its legs can be `board` legs.
+- `js/alps.js`: what stands on that mountain, its animals, the view, the evening light (`dusk` in `js/countries.js`), and how a snowboard is ridden.
 - `js/surfaces.js`: what things are made of. `KINDS` sets how rough, bumpy, glowing or metallic each material is. It also draws cloud shadows, the light that dances under the sea, sand ripples, mud cracks, bare rock and snow drifts.
 - `js/film.js`: glow, sunbeams, speed blur and color grading. `js/water.js`: the sea, with its reflections and cloud shadows. `js/sky.js`: sky, sun, far mountains and the city skyline.
 - `js/gestures.js`: how big a flap, tilt or jump has to be, and how far down the lowest bend is (`bendFull`). The numbers are at the top.

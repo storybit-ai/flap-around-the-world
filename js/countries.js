@@ -1,6 +1,6 @@
 // The places you can visit. To add a country, copy one block and change it.
 //
-// Each trip is a list of legs. A leg is 'fly', 'run', 'swim' or 'surf'. The last leg should be 'fly'.
+// Each trip is a list of legs. A leg is 'fly', 'run', 'swim' or 'surf' (or 'board', see `slope`). The last leg should be 'fly'.
 // `ground` is 'land', 'sea' (water under the flight path) or 'deep' (the sea floor, for swimming).
 // `soil` is optional: 'dunes' for rippled sand, 'cracked' for patches of dried mud, 'lava' for a cooled flow down the middle. Beaches ripple by themselves.
 // A country can have `city: true` for a skyline of towers on the horizon instead of mountains, `ridge` (any number) to reshuffle
@@ -8,6 +8,7 @@
 // `flat` legs are city streets. `open` legs have the sea on the right (1) or on both sides (2). `scenes` are streets and cliffs laid along a leg
 // (see places.js), and `horizon` is a photograph for the far distance. After a 'swim' leg is reached, everyone dives in by themselves.
 // `sights` are one-off giants like volcanoes (`at` along the leg, `x` to the side). `burn` is where a leg turns to black lava rock.
+// A country with `slope` goes down a mountain, and its 'board' legs are ridden on snowboards. Everything along it is planned in slope.js. `dusk` turns the light golden along the way.
 // A 'run' leg with `roofs` goes from building to building that many meters up, and a 'fly' leg after it with `plunge` dives down the last one.
 // `landmarks` are big one-off sights. Animals: `leg` is which part of the trip (the first is 0), `at` is how far through it (0 to 1).
 // `grass` is [root color, tip color, how much, how tall]. `mood` is the color grading: tints for shadows and
@@ -142,6 +143,30 @@ export const COUNTRIES = {
       { kind: 'turtle', name: 'Sea turtle', leg: 2, at: 0.45, x: 6, y: 5, beside: true, fact: 'In Hawaii, a green sea turtle is called a honu!' },
       { kind: 'gecko', name: 'Gecko', leg: 3, at: 0.5, x: 6.5, fact: 'Geckos have sticky toes, so they can walk on the ceiling!' },
       { kind: 'nene', name: 'Nene goose', leg: 4, at: 0.28, x: 4.5, y: 7.5, beside: true, fact: 'The nene is a goose that lives only in Hawaii!' },
+    ],
+  },
+  alps: {
+    name: 'Swiss Alps', badge: 'ibex', hello: 'Grüezi! Welcome to the Swiss Alps!', lat: 46.5, lon: 8, accent: '#c62f3b', slope: true,
+    sky: { top: '#2a72d4', low: '#d6e8fb', sun: '#fff0d2' }, water: '#4f8fc4', peaks: '#75809a', snow: true, clouds: 0.3, sand: '#f4f8ff', mood: { shade: [0.95, 0.98, 1.07], shine: [1.04, 1.0, 0.96], color: 1.14, contrast: 0.42 },
+    // Golden evening light, coming on slowly from one part of the trip (`from`) to another (`to`).
+    dusk: { from: 0.55, to: 0.86, top: '#5a6cc0', low: '#ffd2c2', sun: '#ffb870' },
+    tune: { bpm: 118, root: 55, scale: [0, 2, 4, 7, 9] },
+    legs: [
+      // From the top station down the open slope, and over the first big ramp.
+      { type: 'board', len: 470, ground: 'land', pillar: 'crag', colors: ['#f7faff', '#e4eefb', '#eff5fd'], hills: 0 },
+      // Off the edge and across the valley.
+      { type: 'fly', len: 350, ground: 'land', pillar: 'crag', colors: ['#f7faff', '#e4eefb', '#eff5fd'], hills: 0 },
+      // Down through the forest: the half-pipe, the ice cave, and over the barn.
+      { type: 'board', len: 590, ground: 'land', pillar: 'crag', colors: ['#f7faff', '#e4eefb', '#eff5fd'], hills: 0 },
+      // The last ramp, and a long glide down to the village.
+      { type: 'fly', len: 400, ground: 'land', pillar: 'crag', colors: ['#f7faff', '#e4eefb', '#eff5fd'], hills: 0 },
+    ],
+    animals: [
+      { kind: 'marmot', name: 'Marmot', leg: 0, at: 0.38, x: 10.5, fact: 'Marmots sleep for about half the year! This one woke up to say hello.' },
+      { kind: 'ibex', name: 'Ibex', leg: 0, at: 0.85, x: -11, fact: 'An ibex can climb walls that are almost straight up!' },
+      { kind: 'eagle', name: 'Golden eagle', leg: 1, at: 0.42, x: 4.5, y: 8, beside: true, fact: 'Golden eagles have amazing eyes. They can spot a rabbit from two miles away!' },
+      { kind: 'snowhare', name: 'Mountain hare', leg: 2, at: 0.17, x: 9.8, fact: 'A mountain hare changes its coat. It is brown in summer and white in winter!' },
+      { kind: 'stbernard', name: 'Saint Bernard', leg: 2, at: 0.72, x: -7, beside: true, fact: 'Saint Bernard dogs used to find lost travelers in the snow, right here in the Alps!' },
     ],
   },
 };
