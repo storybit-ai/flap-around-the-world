@@ -8,6 +8,7 @@
 // `flat` legs are city streets. `open` legs have the sea on the right (1) or on both sides (2). `scenes` are streets and cliffs laid along a leg
 // (see places.js), and `horizon` is a photograph for the far distance. After a 'swim' leg is reached, everyone dives in by themselves.
 // `sights` are one-off giants like volcanoes (`at` along the leg, `x` to the side). `burn` is where a leg turns to black lava rock.
+// A 'run' leg with `roofs` goes from building to building that many meters up, and a 'fly' leg after it with `plunge` dives down the last one.
 // `landmarks` are big one-off sights. Animals: `leg` is which part of the trip (the first is 0), `at` is how far through it (0 to 1).
 // `grass` is [root color, tip color, how much, how tall]. `mood` is the color grading: tints for shadows and
 // highlights, how strong the colors are, and how much contrast. `caps` puts snow on the far mountains.
@@ -83,19 +84,22 @@ export const COUNTRIES = {
   newyork: {
     name: 'New York', badge: 'liberty', hello: 'Welcome to New York City!', lat: 41, lon: -74, accent: '#2f6fb0',
     sky: { top: '#4a7fd0', low: '#ffd2a0', sun: '#fff0c8' }, water: '#2f7f9e', deep: '#1f6f78', peaks: '#7f8fb8', city: true, sand: '#b9ad95', mood: { shade: [0.98, 0.99, 1.05], shine: [1.05, 1.0, 0.93], color: 1.1, contrast: 0.42 },
-    tune: { bpm: 124, root: 58, scale: [0, 3, 5, 7, 10] }, hurdle: 'gap',
+    tune: { bpm: 124, root: 58, scale: [0, 3, 5, 7, 10] },
     horizon: { name: 'skyline', haze: 0.22, tall: 62 },
     legs: [
-      { type: 'fly', len: 480, ground: 'sea', open: 2, pillar: 'city', colors: ['#9fb27a', '#8a93a3', '#a3a9b5'], hills: 0, props: { tugboat: 0.8, sailboat: 1.5 }, scenes: [{ name: 'bank', from: 0.5, to: 0.92 }] },
-      { type: 'run', len: 352, ground: 'land', flat: true, pillar: 'city', colors: ['#8b8f96', '#8d94a3', '#8b8f96'], hills: 0, props: {}, scenes: [{ name: 'town' }] },
-      { type: 'fly', len: 440, ground: 'land', flat: true, pillar: 'city', colors: ['#8b8f96', '#8d94a3', '#8b8f96'], hills: 0, props: {}, scenes: [{ name: 'avenue', to: 1.5 }] },
+      // Start on a roof, 100 meters up, and jump from building to building. (`roofs` is how high.)
+      { type: 'run', len: 440, ground: 'land', flat: true, roofs: 100, pillar: 'city', colors: ['#8b8f96', '#8d94a3', '#8b8f96'], hills: 0, scenes: [{ name: 'heights', from: -0.2 }], sights: [{ name: 'empire', at: 0.6, x: -62 }] },
+      // Off the edge, down the face of the skyscraper, and up again along the avenue. (`plunge`)
+      { type: 'fly', len: 500, ground: 'land', flat: true, plunge: true, pillar: 'city', colors: ['#8b8f96', '#8d94a3', '#8b8f96'], hills: 0, scenes: [{ name: 'avenue' }] },
+      // Out over the harbor.
+      { type: 'fly', len: 420, ground: 'sea', open: 2, pillar: 'city', colors: ['#9fb27a', '#8a93a3', '#a3a9b5'], hills: 0, props: { tugboat: 0.8, sailboat: 1.5 }, scenes: [{ name: 'bank', from: 0.06, to: 0.45 }] },
     ],
-    landmarks: [{ name: 'brooklyn', leg: 0, at: 0.72, x: 0 }],
+    landmarks: [{ name: 'brooklyn', leg: 2, at: 0.3, x: 0 }],
     animals: [
-      { kind: 'liberty', name: 'Statue of Liberty', leg: 0, at: 0.3, x: 15, size: 1.7, fact: 'The Statue of Liberty was a present from France. She came in a giant puzzle of three hundred fifty pieces!' },
-      { kind: 'seal', name: 'Harbor seal', leg: 0, at: 0.56, x: -7.5, fact: 'Harbor seals really do visit New York City in the winter!' },
-      { kind: 'squirrel', name: 'Squirrel', leg: 1, at: 0.35, x: -7, fact: 'Squirrels hide nuts, and forget some. The lost nuts can grow into trees!' },
-      { kind: 'pigeon', name: 'Pigeon', leg: 2, at: 0.35, x: 4, y: 7, beside: true, fact: 'Pigeons can find their way home from hundreds of miles away!' },
+      { kind: 'squirrel', name: 'Squirrel', leg: 0, at: 0.3, x: -6.6, fact: 'Squirrels hide nuts, and forget some. The lost nuts can grow into trees!' },
+      { kind: 'falcon', name: 'Peregrine falcon', leg: 1, at: 0.36, x: 4, y: 7, beside: true, fact: 'Falcons build nests on skyscrapers. They dive faster than a race car!' },
+      { kind: 'seal', name: 'Harbor seal', leg: 2, at: 0.42, x: -7.5, fact: 'Harbor seals really do visit New York City in the winter!' },
+      { kind: 'liberty', name: 'Statue of Liberty', leg: 2, at: 0.66, x: 15, size: 1.7, fact: 'The Statue of Liberty was a present from France. She came in a giant puzzle of three hundred fifty pieces!' },
     ],
   },
   egypt: {

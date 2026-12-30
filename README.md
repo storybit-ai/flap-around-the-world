@@ -82,6 +82,7 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/bonus.js`: the solo cave. Their own, gentler camera moves are in `place`.
 - `js/countries.js`: places, colors, grass, color grading (`mood`), animals, and facts. Copy a block to add a country. A leg can have `soil` (`'dunes'`, `'cracked'` or `'lava'`). A country can have `city: true` for a skyline of towers on the horizon, `ridge` (any number) for a different line of far mountains, and `clouds` (0 to 1, normally 0.4) for how dark the cloud shadows are.
 - `js/flight.js`: how fast a jump takes you up and a duck takes you down.
+- `js/rooftops.js`: New York's roofs, vents, cranes and skyscraper. What is on each roof is in `planRoofs` in `js/world.js`. `js/plunge.js` works out where the gaps are and the line of the dive.
 - `js/places.js`: New York's streets and buildings, the bridge, and Hawaii's cliffs. The photographs on them are in `art/`.
 - `js/world.js`: the trip itself. The camera moves are in `placeCamera` (chase, lag, low skim, banking, wide view), and the slow motion in `slowmo`, `warp` and `launch`. Their limits are written beside them.
 - `js/surfaces.js`: what things are made of. `KINDS` sets how rough, bumpy, glowing or metallic each material is. It also draws cloud shadows, the light that dances under the sea, sand ripples, mud cracks, bare rock and snow drifts.

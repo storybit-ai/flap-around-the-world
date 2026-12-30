@@ -11,8 +11,8 @@ export function photo(name) {
   return files.get(name);
 }
 // A picture drawn here instead of photographed.
-function drawn(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
-const speckle = (g, w, h, n, tones) => { for (let i = 0; i < n; i++) { g.fillStyle = tones[i % tones.length]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
+export function drawn(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+export const speckle = (g, w, h, n, tones) => { for (let i = 0; i < n; i++) { g.fillStyle = tones[i % tones.length]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
 const road = () => drawn(512, 1024, (g, w, h) => {
   g.fillStyle = '#4b4f57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, ['rgb(255 255 255 / .06)', 'rgb(0 0 0 / .12)', 'rgb(0 0 0 / .07)']);
   g.fillStyle = 'rgb(0 0 0 / .1)'; for (const x of [0.2, 0.3, 0.7, 0.8, 0.43, 0.57]) g.fillRect(w * x - 13, 0, 26, h);                    // worn by wheels
@@ -28,7 +28,7 @@ const WALLS = { glass: [22, 24, 8, 8], deco: [19, 24, 8, 8], brick: [14, 12, 5, 
 const made = new Map();
 export const once = (k, make) => { if (!made.has(k)) made.set(k, make()); return made.get(k); };
 export const standard = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
-const LOOKS = {
+export const LOOKS = {
   glass: () => standard({ map: photo('glass'), roughness: 0.16, metalness: 0.35, envMapIntensity: 1.5 }), deco: () => standard({ map: photo('deco') }), brick: () => standard({ map: photo('brick') }), brown: () => standard({ map: photo('brown') }),
   shops: () => standard({ map: photo('shops'), roughness: 0.6, emissiveMap: photo('shops'), emissive: '#ffffff', emissiveIntensity: 0.16 }),
   roof: () => standard({ color: '#77736e' }), stone: () => standard({ color: '#d8ccb4' }), road: () => standard({ map: once('roadmap', road), roughness: 0.9 }), paving: () => standard({ map: once('pavemap', paving) }), asphalt: () => standard({ color: '#4b4f57' }),
@@ -39,11 +39,11 @@ const LOOKS = {
   },
   falls: () => { const m = new THREE.MeshStandardMaterial({ map: falls(), transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: '#dff4ff', emissiveIntensity: 0.25 }); return m; },
 };
-const look = (k) => once('look:' + k, LOOKS[k]);
+export const look = (k) => once('look:' + k, LOOKS[k]);
 const leafy = (name) => once('leaf:' + name, () => standard({ map: photo(name), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9, emissiveMap: photo(name), emissive: '#ffffff', emissiveIntensity: 0.12 }));
 
 // Collects boxes and flat pieces, then makes one mesh for each kind of surface.
-class Pile {
+export class Pile {
   constructor() { this.by = {}; }
   quad(kind, a, b, c, d, n, uv) { const q = (this.by[kind] ??= { pos: [], nor: [], uv: [] }); for (const [p, t] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) { q.pos.push(...p); q.nor.push(...n); q.uv.push(...uv[t]); } }
   // A building's four walls and roof. Whole windows only, so none is cut in half at a corner.
@@ -61,21 +61,21 @@ class Pile {
   }
 }
 // A flat photograph of a plant standing up, twice, crossed. Its foot is at y = 0.
-function plant(name, w, h, sheets = 2) {
+export function plant(name, w, h, sheets = 2) {
   const g = once(`sheet${w}${h}`, () => { const q = new THREE.PlaneGeometry(w, h); q.translate(0, h / 2, 0); const n = q.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.75, 0.66); return q; });
   return group(Array.from({ length: sheets }, (_, i) => { const m = new THREE.Mesh(g, leafy(name)); m.rotation.y = i * Math.PI / sheets + 0.35; m.castShadow = true; return m; }));
 }
 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
-function tower(p, r, x, z, w, d, h, kind) {
+export function tower(p, r, x, z, w, d, h, kind) {
   if (kind === 'deco' && h > 34) {        // steps in as it climbs, with a crown and a mast
     const a = h * 0.5, b = h * 0.28, c = h * 0.16; p.box('deco', x, 0, z, w, a, d); p.box('deco', x, a, z, w * 0.76, b, d * 0.76); p.box('deco', x, a + b, z, w * 0.5, c, d * 0.5); p.box('stone', x, a + b + c, z, w * 0.26, 3.4, d * 0.26); p.box('stone', x, a + b + c + 3.4, z, 0.6, h * 0.12, 0.6);
   } else { p.box(kind, x, 0, z, w, h, d, { slip: Math.floor(r() * 4) }); p.box('roof', x + w * 0.12, h, z, w * 0.4, 2.6, d * 0.4); if (kind !== 'glass') p.box('stone', x, h - 0.2, z, w + 0.8, 0.7, d + 0.8); }
 }
 const cars = [['#ffc62e', '#ffd65c'], ['#ffc62e', '#ffd65c'], ['#c23b34', '#cf5a52'], ['#e9ecef', '#f7f8f9'], ['#31435e', '#425a7d']];
-const car = (i) => once('car' + i, () => { const [a, b] = cars[i], taxi = i < 2; return bake(group(P('box', a, [1.85, 0.62, 4.3], [0, 0.72, 0]), P('box', b, [1.6, 0.6, 2.2], [0, 1.28, -0.15]), P('box', '#1d2a3c', [1.64, 0.42, 2.24], [0, 1.29, -0.15]), P('box', '#1d2a3c', [1.88, 0.14, 4.34], [0, 0.45, 0]), taxi ? P('box', '#ffffff', [0.8, 0.22, 0.3], [0, 1.72, -0.15]) : [], [-1, 1].map((k) => [[1.35, -1.35].map((z) => P('cyl', '#17181c', [0.38, 0.24, 0.38], [k * 0.86, 0.38, z], [0, 0, Math.PI / 2])), P('ball', '#fff6cf', [0.2, 0.13, 0.08], [k * 0.62, 0.8, 2.14]), P('ball', '#d8302a', [0.2, 0.12, 0.08], [k * 0.62, 0.8, -2.14])])), 'paint'); });
+export const car = (i) => once('car' + i, () => { const [a, b] = cars[i], taxi = i < 2; return bake(group(P('box', a, [1.85, 0.62, 4.3], [0, 0.72, 0]), P('box', b, [1.6, 0.6, 2.2], [0, 1.28, -0.15]), P('box', '#1d2a3c', [1.64, 0.42, 2.24], [0, 1.29, -0.15]), P('box', '#1d2a3c', [1.88, 0.14, 4.34], [0, 0.45, 0]), taxi ? P('box', '#ffffff', [0.8, 0.22, 0.3], [0, 1.72, -0.15]) : [], [-1, 1].map((k) => [[1.35, -1.35].map((z) => P('cyl', '#17181c', [0.38, 0.24, 0.38], [k * 0.86, 0.38, z], [0, 0, Math.PI / 2])), P('ball', '#fff6cf', [0.2, 0.13, 0.08], [k * 0.62, 0.8, 2.14]), P('ball', '#d8302a', [0.2, 0.12, 0.08], [k * 0.62, 0.8, -2.14])])), 'paint'); });
 const lamp = () => once('lamp', () => bake(group(P('cyl', '#2f3b3a', [0.09, 6, 0.09], [0, 3, 0]), P('box', '#2f3b3a', [1.7, 0.1, 0.12], [0.75, 5.95, 0]), P('ball', '#fff3c4', [0.34, 0.12, 0.2], [1.5, 5.85, 0])), 'paint'));
-const tank = () => once('tank', () => bake(group(P('cyl', '#8a5b3c', [1.3, 2.4, 1.3], [0, 2.6, 0]), P('cone', '#5e4030', [1.5, 1.2, 1.5], [0, 4.4, 0]), [-1, 1].map((k) => [-1, 1].map((q) => P('box', '#4a4038', [0.16, 1.6, 0.16], [k * 0.8, 0.7, q * 0.8])))), 'wood'));
+export const tank = () => once('tank', () => bake(group(P('cyl', '#8a5b3c', [1.3, 2.4, 1.3], [0, 2.6, 0]), P('cone', '#5e4030', [1.5, 1.2, 1.5], [0, 4.4, 0]), [-1, 1].map((k) => [-1, 1].map((q) => P('box', '#4a4038', [0.16, 1.6, 0.16], [k * 0.8, 0.7, q * 0.8])))), 'wood'));
 
 // One block of a street: road, pavements, parked cars, trees, and buildings on both sides. tall: 0 is a neighborhood, 1 is midtown.
 function street(r, tall) {
@@ -164,7 +164,7 @@ function cliffs(e) {
 export const PLACES = {
   town: (e) => stretch('town', e, (r) => street(r, 0)), avenue: (e) => stretch('avenue', e, (r) => street(r, 1)), bank: (e) => stretch('bank', e, bank), cliffs,
 };
-const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+export const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 export const stretch = (name, e, make) => once(name + e.v, () => make(seeded(e.v * 7919 + name.length * 131 + 17))).clone();
 
 Object.assign(PROPS, {

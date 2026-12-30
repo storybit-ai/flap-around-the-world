@@ -10,6 +10,8 @@ import { Water } from './water.js';
 import { rise } from './flight.js';
 import { PLACES, WHOLE, LONG, cityPillar } from './places.js';
 import { reefPillar } from './wild.js';
+import { BLOCKS, CABLE, block } from './rooftops.js';
+import { roofPlan, roofTop, gapAt, nextGap, plungePath } from './plunge.js';
 
 const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -64,14 +66,19 @@ export class Trip {
 
     this.wet = 0; this.fact = 0; this.pull = 0; this.cues = []; this.loose = [];
     this.d = 0; this.v = 0; this.t = 0; this.state = 'ready'; this.stateT = 0; this.gate = 0; this.idle = 0; this.hints = new Set();
-    this.track = new THREE.Group(); this.scene.add(this.track);
+    this.track = new THREE.Group(); this.crew = new THREE.Group(); this.scene.add(this.track, this.crew);        // the world, and the travellers with their dust and sparkles
     let at = 0;
     this.legs = country.legs.map((l, i) => { const leg = { ...l, i, from: at, to: at + l.len }; at += l.len; return leg; });
     this.total = at; this.leg = 0;
     this.rnd = seeded(seed);
+    // Rooftops and the dive off the last one. `B` is how high above the street everything is happening, and `tilt` is which way is forward.
+    // The world slides down by B, and the travellers and the camera are tipped by `tilt` together, so running and flying work just as they do on the ground.
+    const up = this.legs.find((l) => l.roofs), down = this.legs.find((l) => l.plunge);
+    this.roofLeg = up; this.roofs = up ? roofPlan(up, this.rnd) : null; this.path = down && up ? plungePath(down.from, this.roofs.at(-1).top) : null;
+    this.went = 0; this.falling = false; this.tilt = 0; this.B = this.base(0); this.track.position.y = -this.B;
     this.players = Array.from({ length: players }, (_, i) => {
       const home = (i - (players - 1) / 2) * (players > 3 ? 4 : 4.4), fig = new Flyer(i);
-      fig.g.position.set(home, 1.5, 0); this.scene.add(fig.g);
+      fig.g.position.set(home, 1.5, 0); this.crew.add(fig.g);
       return { i, home, fig, x: home, y: 1.55, vx: 0, vy: 0, coins: 0, gems: 0, flaps: 0, jumps: 0, bump: 0, air: 0, roll: 0, dive: 0,
         strokes: 0, swim: 0, wantJump: 0, ahead: 0, stagger: players > 1 ? (i % 2 ? 1.1 : -1.1) : 0 };     // ahead: how far in front of the group
     });
@@ -81,6 +88,25 @@ export class Trip {
     this.makeSwimAndSurf();
     this.live = []; this.next = 0;
     this.placeCamera(0, true); this.spawn();
+  }
+
+  base(D) {        // how high above the street the way is
+    if (!this.roofs) return 0; if (D <= this.roofLeg.to) return roofTop(this.roofs, D);
+    return this.path && D >= this.path.to ? this.path.rest * (1 - smooth(this.path.to, this.path.to + 50, D)) : 0;
+  }
+  // Moves everyone along. In the plunge, `went` counts the way down the building; everywhere else it is simply `d`.
+  advance(step, end) {
+    if (this.falling) {
+      this.went += step; const q = this.path.at(this.went); this.d = q.D; this.B = q.B; this.tilt = q.tilt;
+      if (this.went >= this.path.length) { this.falling = false; this.went = Infinity; this.tilt = 0; this.rig.punch += 3 * this.zip; }
+      return step;
+    }
+    const was = this.d; this.d = Math.min(end, this.d + step); this.B = this.base(this.d); return this.d - was;
+  }
+  // Is there something to jump over coming up? (The pretend players ask.)
+  jumpSoon(p) {
+    const at = this.d + p.ahead, g = this.roofs && this.leg === this.roofLeg.i ? nextGap(this.roofs, at) : null;
+    return !!(g && g.from - at < 7) || this.live.some((e) => (e.kind === 'hurdle' || (e.kind === 'block' && Math.abs(e.x - p.x) < e.w / 2 + 0.9)) && at - e.D > -Math.max(e.kind === 'block' ? 5 : 7, this.v * (e.kind === 'block' ? 0.4 : 0.6)) && at - e.D < 1);
   }
 
   // --- the ground -------------------------------------------------------
@@ -179,7 +205,7 @@ export class Trip {
   }
   // What the shared materials need to know about this trip: its clock, how far it has gone, how dark the cloud shadows are and how high the sea comes.
   // Cloud shadows drift over everything, except down under the sea where the light is already dancing.
-  air() { shared.uTime.value = this.t; shared.uTravel.value = this.d; shared.uAir.value.set((this.country.clouds ?? 0.4) * (1 - this.wet), mix(WATER, 15, smooth(0, 1, this.wet))); }
+  air() { shared.uTime.value = this.t; shared.uTravel.value = this.d; shared.uAir.value.set((this.country.clouds ?? 0.4) * (1 - this.wet), mix(WATER, 15, smooth(0, 1, this.wet)) - this.B); }
   // Called just before the picture is drawn.
   reflect(renderer) { this.air(); if (this.water.mesh.visible) this.water.mirror(renderer, this.scene, this.camera, this.look.mirror); }
   // Light from the whole sky looks best, but it is a lot of work for every dot. Simple pictures use one soft light instead.
@@ -239,7 +265,7 @@ export class Trip {
       fragmentShader: 'varying vec4 vC; void main() { float a = vC.a * smoothstep(.5, .05, length(gl_PointCoord - .5)); if (a < .004) discard; gl_FragColor = vec4(vC.rgb, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
     }));
     this.dust.onBeforeRender = (r, s, cam) => { this.dust.material.uniforms.uTall.value = r.getDrawingBufferSize(new THREE.Vector2()).y * 0.5 / Math.tan((cam.fov ?? 58) * Math.PI / 360); };
-    this.dust.frustumCulled = false; this.dust.layers.set(1); this.scene.add(this.dust); this.puffs = Array.from({ length: DUST }, () => ({ life: 0 })); this.puffAt = 0;
+    this.dust.frustumCulled = false; this.dust.layers.set(1); this.crew.add(this.dust); this.puffs = Array.from({ length: DUST }, () => ({ life: 0 })); this.puffAt = 0;
   }
   puff(x, y, z, color, { n = 3, size = 0.5, life = 0.8, push = 1.5, rise = 1, alpha = 0.5, lift = -1.2 } = {}) {       // lift: dust settles (below zero), bubbles keep rising
     const c = new THREE.Color(color);
@@ -263,18 +289,18 @@ export class Trip {
     for (let r = 0; r < n; r++) for (let i = 0; i < TRAIL - 1; i++) { const a = (r * TRAIL + i) * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     g.setIndex(index);
     this.trails = new THREE.Mesh(g, ribbon);
-    this.trails.frustumCulled = false; this.trails.layers.set(1); this.trails.visible = false; this.scene.add(this.trails);
+    this.trails.frustumCulled = false; this.trails.layers.set(1); this.trails.visible = false; this.crew.add(this.trails);
     this.ribbons = this.players.flatMap((p) => p.fig.arms.map((arm) => ({ p, arm, on: 0, t: 0, awake: false, tint: new THREE.Color('#ffffff').lerp(new THREE.Color(PLAYER_COLORS[p.i].wing[0]), 0.35).multiplyScalar(1.5), pts: Array.from({ length: TRAIL }, () => ({ x: 0, y: 0, z: 0, a: 0 })) })));
   }
   moveTrails(dt, moved) {
-    const fly = this.mode === 'fly' && this.state === 'play', boost = clamp((this.rig.punch - 2.5) / 6, 0, 1) * 0.8, eye = this.camera.position, STEP = 0.028;
+    const fly = this.mode === 'fly' && this.state === 'play', boost = clamp((this.rig.punch - 2.5) / 6, 0, 1) * 0.8, eye = this.eye, STEP = 0.028;
     const { position, ink } = this.trails.geometry.attributes; let seen = false;
     this.ribbons.forEach((r, n) => {
       const p = r.p, want = fly && !p.bump ? Math.max(p.dive, clamp(Math.abs(p.roll) * 1.7 - 0.8, 0, 0.75), boost) : 0;
       r.on += (want - r.on) * (1 - Math.exp(-dt / (want > r.on ? 0.07 : 0.25)));
       if (r.on < 0.01 && !r.awake) return;
       if (r.arm === p.fig.arms[0]) p.fig.g.updateMatrixWorld(true);
-      r.arm.wingF.localToWorld(tip.set(r.arm.k * 0.97, -0.42, 0));
+      this.crew.worldToLocal(r.arm.wingF.localToWorld(tip.set(r.arm.k * 0.97, -0.42, 0)));
       if (!r.awake) { r.awake = true; r.t = 0; for (const q of r.pts) Object.assign(q, { x: tip.x, y: tip.y, z: tip.z, a: 0 }); }
       for (const q of r.pts) q.z += moved;                                       // the world goes by, and the ribbon is left behind in it
       for (r.t += dt; r.t >= STEP; r.t -= STEP) for (let i = TRAIL - 1; i > 0; i--) Object.assign(r.pts[i], r.pts[i - 1]);
@@ -297,7 +323,7 @@ export class Trip {
     const g = new THREE.PlaneGeometry(2, 2);
     this.rings = flashes.map((look) => {
       look.uniforms.uAge.value = 1; const m = new THREE.Mesh(g, look);
-      m.visible = m.frustumCulled = false; m.layers.set(1); this.scene.add(m); return { m, life: 0, full: 1, size: 1 };
+      m.visible = m.frustumCulled = false; m.layers.set(1); this.crew.add(m); return { m, life: 0, full: 1, size: 1 };
     });
     this.ringAt = 0;
   }
@@ -309,7 +335,7 @@ export class Trip {
     for (const r of this.rings) {
       if (r.life <= 0) { r.m.visible = this.t < 0.5 && r === this.rings[0]; continue; }        // at the very start one is drawn with nothing in it, so it is ready before the first gem
       r.life -= dt; const u = 1 - Math.max(0, r.life) / r.full, out = 1 - (1 - u) ** 3;       // quick at first, then easing
-      r.m.material.uniforms.uAge.value = u; r.m.scale.setScalar(r.size * (0.35 + out)); r.m.quaternion.copy(this.camera.quaternion); r.m.visible = true;
+      r.m.material.uniforms.uAge.value = u; r.m.scale.setScalar(r.size * (0.35 + out)); r.m.quaternion.copy(this.facing); r.m.visible = true;
     }
   }
   makeSteps() {
@@ -325,7 +351,7 @@ export class Trip {
     this.steps.frustumCulled = false; this.steps.layers.set(1); this.stepAt = 0; this.track.add(this.steps);
   }
   footstep(p, side) {
-    const x = p.x + side * 0.24, M = new THREE.Matrix4().makeRotationY(-p.roll * 0.3).setPosition(x, 0.03, -this.d + 0.1 - p.ahead);
+    const x = p.x + side * 0.24, M = new THREE.Matrix4().makeRotationY(-p.roll * 0.3).setPosition(x, this.B + 0.09, -this.d + 0.1 - p.ahead);
     this.steps.setMatrixAt(this.stepAt = (this.stepAt + 1) % STEPS, M); this.steps.instanceMatrix.needsUpdate = true;
     this.puff(x, 0.15, 0.2 - p.ahead, this.ground0(), { n: 2, size: 0.55, push: 0.8, rise: 0.9, alpha: 0.42 });
   }
@@ -338,11 +364,12 @@ export class Trip {
     const line = (i, spread) => (i - (n - 1) / 2) * Math.min(spread, 13.6 / Math.max(1, n - 1)), far = n > 3 ? 4.2 : 4.6, close = n > 2 ? 2.3 : 3;
     const coins = (D, count, gap, fn, spread = far) => { for (let i = 0; i < count; i++) for (let q = 0; q < n; q++) { const [x, y] = fn(i / (count - 1), i); add(D + i * gap + (q % 2) * 1.6, 'coin', { x: clamp(x + line(q, spread), -8.4, 8.4), y, owner: q }); } };
     const cue = (D, kind, words) => this.cues.push({ D, kind, words });
+    if (this.roofs) this.planRoofs(n, r, add, coins, cue);
     for (const leg of this.legs) {
-      if (leg.type === 'fly') {
+      if (leg.roofs) { /* see planRoofs */ } else if (leg.type === 'fly') {
         const gentle = leg.i === 0, moves = gentle ? ['wave', 'up', 'down', 'slalom', 'up', 'low', 'gate', 'gem'] : ['wave', 'slalom', 'up', 'down', 'gate', 'low', 'up', 'slalom', 'down', 'gem'];
         let k = 0;
-        for (let D = leg.from + 52; D < leg.to - 62; D += 46, k++) {
+        for (let D = leg.plunge && this.path ? this.path.to + 34 : leg.from + 52; D < leg.to - 62; D += 46, k++) {
           const move = moves[k % moves.length], side = r() < 0.5 ? -1 : 1, phase = r() * 6;
           const rock = (x, h, radius = 1.5) => add(D + 18, 'pillar', { x, r: radius, h, style: leg.pillar });
           if (move === 'wave') coins(D, 7, 4.8, (u) => [Math.sin(phase + u * 5) * (n > 2 ? 0.8 : n > 1 ? 2.4 : 4), 5.5 + Math.sin(u * 6) * 2]);
@@ -374,13 +401,13 @@ export class Trip {
       } else {
         const moves = ['line', 'log', 'line', 'rock', 'log', 'gem'], apart = n > 3 ? 3.6 : 4; let k = 0;
         for (let D = leg.from + 34; D < leg.to - 26; D += 32, k++) {
-          const move = moves[k % moves.length], side = r() < 0.5 ? -1 : 1, whole = move === 'log' || this.country.hurdle === 'gap';
+          const move = moves[k % moves.length], side = r() < 0.5 ? -1 : 1, whole = move === 'log';
           if (move === 'line') coins(D, 6, 4, (u) => [side * (n > 2 ? 1 : 2.4) * Math.sin(u * 3), 1.3], apart);
           if (move === 'log' || move === 'rock') { add(D + 11, 'hurdle', { x: whole ? 0 : side * 3.2, w: whole ? 16 : 6, style: this.country.hurdle }); coins(D + 6.5, 3, 4, (u) => [0, 1.5 + Math.sin(u * Math.PI) * 2.1], apart); }
           if (move === 'gem') add(D + 8, 'gem', { x: side * 3.5, y: 1.6 });
         }
       }
-      for (const [name, density] of Object.entries(leg.props)) {
+      for (const [name, density] of Object.entries(leg.props ?? {})) {
         for (let q = 0; q < density * leg.len / 26; q++) {
           const D = leg.from + r() * leg.len, wet = this.dry(D) < 0.5, big = /tower|volcano|iceberg|island|pyramid|skyscraper|crane|petrarock/.test(name), deep = leg.ground === 'deep', s = r() < 0.5 ? -1 : 1;
           const x = s * ((big ? 24 : 13.5) + r() ** 1.6 * (big ? 50 : 38)), y = this.height(x, D), floats = !deep && /island|^coral|sailboat|iceberg|floe|tugboat/.test(name);
@@ -397,10 +424,29 @@ export class Trip {
     }
     for (const leg of this.legs) for (const s of leg.sights ?? []) { const ahead = s.ahead ?? 0; add(leg.from + leg.len * s.at - ahead, 'scene', { ...s, y: 0, x: s.x ?? 0 }); }        // one-off big things. `ahead` makes far-off giants appear early
     for (const m of this.country.landmarks ?? []) { const l = this.legs[m.leg], D = l.from + l.len * m.at; add(D, 'landmark', { ...m, D, y: Math.min(0, this.height(m.x, D)) - 0.2 }); }
-    for (let D = 20; D < this.total + 150; D += 17) add(D, 'cloud', { x: (r() - 0.5) * 150, y: 23 + r() * 16, size: 1 + r() * 1.4, v: Math.floor(r() * 3) });
-    for (const a of this.country.animals) { const l = this.legs[a.leg]; add(l.from + l.len * a.at, 'animal', { ...a, animal: a.kind, kind: 'animal', y: a.y ?? null }); }
+    for (let D = 20; D < this.total + 150; D += 17) if (!this.path || D < this.path.from - 5 || D > this.path.to + 20) add(D, 'cloud', { x: (r() - 0.5) * 150, y: 23 + r() * 16 + this.base(D), size: 1 + r() * 1.4, v: Math.floor(r() * 3) });
+    for (const a of this.country.animals) { const l = this.legs[a.leg]; add(l.from + l.len * a.at, 'animal', { ...a, animal: a.kind, kind: 'animal', y: a.y ?? (this.roofLeg?.i === a.leg ? this.base(l.from + l.len * a.at) : null), stands: a.y === undefined }); }
     add(this.total + 10, 'chest', {});
     list.sort((a, b) => a.D - b.D); this.cues.sort((a, b) => a.D - b.D);
+  }
+  // The roofs, with a jump between each, something to dodge on most of them, and coins all the way down the skyscraper.
+  planRoofs(n, r, add, coins, cue) {
+    const { roofs, path } = this, apart = n > 3 ? 3.6 : 4, y = (D) => this.base(D), turns = ['ac', 'crane', 'pipe', 'mix', 'crane', 'vents'];
+    const line = (D, count, gap, fn) => coins(D, count, gap, (u, i) => { const [x, h] = fn(u); return [x, h + y(D + i * gap)]; }, apart);
+    const thing = (D, x, style) => add(D, 'block', { x, y: y(D), style, ...BLOCKS[style] });
+    roofs.forEach((b, i) => {
+      add((b.from + b.to) / 2, 'scene', { name: 'rooftop', ...b, high: b.top, y: 0, x: 0, wide: Math.max(0, b.to - b.from - 40) });
+      if (!b.last) { const next = roofs[i + 1]; cue(b.to - 15 * this.pace, 'jump', 'Jump across!'); line(b.to - 2, 4, (next.from - b.to + 4) / 3, (u) => [0, 1.7 + Math.sin(u * Math.PI) * 2.3]); }
+      if (!i) { line(24, 5, 4, () => [0, 1.3]); return; }
+      const mid = (b.from + b.to) / 2 + 2, side = r() < 0.5 ? -1 : 1, turn = turns[(i - 1) % turns.length];
+      if (b.last) { line(b.from + 12, 6, 4, (u) => [side * Math.sin(u * 3), 1.3]); add(b.to - 16, 'gem', { x: 0, y: b.top + 1.6 }); return; }
+      if (turn === 'ac') { thing(mid - 5, side * 2.2, 'ac'); thing(mid + 5, -side * 2.2, 'ac'); thing(mid + 5, side * 6.4, 'skylight'); }
+      if (turn === 'mix') { thing(mid - 5, -side * 4.4, 'skylight'); thing(mid - 3, side * 2, 'vent'); thing(mid + 7, 0, 'ac'); add(mid + 8, 'gem', { x: side * 5.4, y: b.top + 1.6 }); }
+      if (turn === 'vents') { for (const [z, x] of [[-7, 0], [0, 4.4], [0, -4.4], [7, 0]]) thing(mid + z, x, 'vent'); }
+      if (turn === 'pipe') { add(mid, 'hurdle', { x: 0, w: 16, y: b.top, style: 'pipe' }); line(mid - 4, 3, 4, (u) => [0, 1.5 + Math.sin(u * Math.PI) * 2]); }
+      if (turn === 'crane') { cue(mid - 26 * this.pace, 'tilt', 'Dodge the crane!'); add(mid, 'crane', { high: b.top, side, phase: r() * 6, v: i }); add(mid + 7, 'gem', { x: -side * 3, y: b.top + 1.6 }); }
+    });
+    if (path) for (let s = 13, i = 0; s < path.length - 6; s += 5.2, i++) for (let q = 0; q < n; q++) add(path.at(s).D, 'coin', { s, x: clamp((q - (n - 1) / 2) * Math.min(4.6, 13.6 / Math.max(1, n - 1)) + Math.sin(i * 0.45) * (n > 2 ? 1 : 2.4), -8.4, 8.4), y: 4.4, owner: q });
   }
   build(e) {
     const cache = (this.cache ??= new Map()), keep = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key).clone(); };
@@ -408,6 +454,7 @@ export class Trip {
     if (e.kind === 'coin') return keep('coin' + e.owner, () => trackCoin(this.players.length > 1 ? PLAYER_COLORS[e.owner].main : null));
     if (e.kind === 'gem') return keep('gem', gemModel);
     if (e.kind === 'scene') return PLACES[e.name](e);
+    if (e.kind === 'crane') return PLACES.crane(e);
     if (e.kind === 'drift' && WHOLE.has(e.name)) { const m = keep(e.name, () => PROPS[e.name](r)); m.scale.set(e.turn > 0 ? e.size : -e.size, e.size, e.size); m.visible = false; return m; }
     if (/prop|landmark/.test(e.kind) && WHOLE.has(e.name)) { const m = keep(e.name, () => PROPS[e.name](r)); m.rotation.y = e.turn ?? 0; m.scale.setScalar(e.size ?? 1); return m; }
     if (e.kind === 'prop') { const m = keep(e.name + e.v, () => bake(PROPS[e.name](r), MADE_OF[e.name])); m.rotation.y = e.turn; m.scale.setScalar(e.size); return m; }
@@ -417,12 +464,14 @@ export class Trip {
     if (e.kind === 'pillar' && e.style === 'city') return cityPillar(e.r, e.h);
     if (e.kind === 'pillar' && e.style === 'coralrock') return reefPillar(e.r, e.h);
     if (e.kind === 'pillar') return pillar(e.style, e.r, e.h, this.rnd);
+    if (e.kind === 'block') return block(e.style);
+    if (e.kind === 'hurdle' && e.style === 'pipe') return block('pipe');
     if (e.kind === 'arch') return arch(e.style, e.w, e.h);
     if (e.kind === 'hurdle') return hurdleMore(e.style, e.w) ?? hurdle(e.style, e.w);
     if (e.kind === 'chest') { this.chest = chestModel(); return this.chest; }
     if (e.kind === 'animal') {
-      const a = ANIMALS[e.animal](); e.move = a.move; e.flying = e.y !== null;
-      if (!e.flying) e.y = e.animal === 'whale' ? WATER : Math.max(this.height(e.x, e.D), WATER);
+      const a = ANIMALS[e.animal](); e.move = a.move; e.flying = !e.stands;
+      if (e.y === null) e.y = e.animal === 'whale' ? WATER : Math.max(this.height(e.x, e.D), WATER);
       a.body.rotation.y = e.beside ? Math.PI : -Math.sign(e.x) * 0.7;
       a.body.scale.setScalar(e.size ? e.size : e.animal === 'whale' ? 1 : e.animal === 'pudu' ? 0.7 : e.flying ? 1.25 : 1.35);
       return a.body;
@@ -433,16 +482,19 @@ export class Trip {
       const e = this.list[this.next++]; if (plain.on && (e.kind === 'cloud' || e.kind === 'prop') && this.next % 5 < 2) continue;        // a little less scenery on older computers
       const o = e.made ?? this.build(e);
       if (!o) continue;
-      e.o = o; e.deep = /reef|wreck/.test(e.name ?? '') || this.legs.some((l) => l.type === 'swim' && e.D > l.from && e.D < l.to); o.position.set(e.x ?? 0, e.y ?? 0, -e.D); this.track.add(o); this.live.push(e);
+      e.o = o; e.deep = /reef|wreck/.test(e.name ?? '') || this.legs.some((l) => l.type === 'swim' && e.D > l.from && e.D < l.to); if (e.s !== undefined) this.onPath(o, e); else o.position.set(e.x ?? 0, e.y ?? 0, -e.D); this.track.add(o); this.live.push(e);
     }
   }
+
+  // Things along the dive are placed by how far down it they are (`s`), and stand out from the line of flight.
+  onPath(o, e) { const q = this.path.at(e.s), y = e.y; o.position.set(e.x, q.B + Math.cos(q.tilt) * y, -q.D + Math.sin(q.tilt) * y); o.rotation.x = q.tilt; }
 
   // --- sparkles -----------------------------------------------------------
   makeSparks() {
     const N = 160, mesh = this.sparkMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.9, 1.9) }), N); mesh.layers.set(1);
     mesh.frustumCulled = false; this.sparks = Array.from({ length: N }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3() })); this.sparkAt = 0;
     const m = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color('#fff'); for (let i = 0; i < N; i++) { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); }
-    this.scene.add(mesh);
+    this.crew.add(mesh);
   }
   burst(x, y, z, colors, n, push = 6) {
     for (let i = 0; i < n; i++) {
@@ -493,7 +545,7 @@ export class Trip {
 
   // controls: one object per player, from the camera or the keyboard.
   update(dt, controls) {
-    const real = dt, was = this.d; dt *= this.warp(real);
+    const real = dt; dt *= this.warp(real);
     this.t += dt; this.stateT += dt;
     const leg = this.legs[this.leg], active = controls.filter((c) => c.seen), fly = leg.type === 'fly';
     // Moves made before they could matter are forgotten.
@@ -505,11 +557,11 @@ export class Trip {
     if (this.state === 'ready') {
       if (this.stateT > 0.3) this.hint('out', 'Arms out like wings!', 'out');
       this.gate = active.some((c) => c.armsOut) ? this.gate + dt : Math.max(0, this.gate - dt);
-      if (this.gate > 0.9 || this.stateT > 14) { this.go('play'); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 9; }); this.hint('tilt', 'Tilt to turn!'); this.launch(); }
+      if (this.gate > 0.9 || this.stateT > 14) { this.go('play'); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 9; }); this.hint('tilt', fly ? 'Tilt to turn!' : 'Lean to steer!'); this.launch(); }
     } else if (this.state === 'cliff') {
-      this.hint('jump', 'Jump to fly!', 'cliff');
+      this.hint('jump', this.legs[this.leg + 1].plunge ? 'Jump off!' : 'Jump to fly!', 'cliff');
       if (did.some((q) => q.jump || q.flap) || this.stateT > 9) {
-        this.leg++; this.go('play'); this.emit('leg', this.leg); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 10; p.air = 0; }); this.launch();
+        this.leg++; this.go('play'); this.emit('leg', this.leg); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 10; p.air = 0; }); if (this.legs[this.leg].plunge && this.path) { this.falling = true; this.went = 0; this.emit('hint', { kind: 'duck', words: 'Dive!', now: true }); } this.launch();
       }
     } else if (this.state === 'dive') {
       // Up, over, and head first into the water. Behind the splash, the world changes to the one below.
@@ -520,7 +572,9 @@ export class Trip {
       want = this.v; if (this.stateT > COVER) this.nextLeg();
     } else if (this.state === 'play') {
       if (this.legs[this.leg + 1]?.type === 'swim' && this.d >= leg.to - SHORE) { this.go('dive'); this.hint('jump', 'Dive in!'); this.players.forEach((p) => { p.vy = 8.5 + p.y * 0.1; p.wet = false; p.lift = 0; }); }
-      if (fly) {
+      if (this.falling) {
+        want = this.pace * (this.went < 9 ? 9 : this.went < this.path.pull + 8 ? 29 : 21);        // hang at the edge, then drop, then level out along the street
+      } else if (fly) {
         want = FLY.speed * this.pace * (1 + 0.2 * Math.max(0, ...this.players.map((p) => p.dive)));
       } else if (this.mode === 'swim') {
         want = SWIM.speed * this.pace * (0.85 + 0.25 * Math.max(0, ...this.players.map((p) => p.swim)));        // big arm strokes are only a bonus
@@ -532,6 +586,7 @@ export class Trip {
       if (this.state === 'play' && this.d >= leg.to - 0.5) {
         if (this.leg === this.legs.length - 1) { this.go('done'); this.emit('arrive'); }
         else if (this.mode === 'swim') { this.go('surface'); this.emit('plunge'); this.emit('splash'); }
+        else if (fly && this.legs[this.leg + 1].type === 'fly') { this.leg++; this.emit('leg', this.leg); }        // from one flight into the next without stopping
         else if (this.legs[this.leg + 1].type !== 'fly') this.nextLeg();
         else this.go('cliff');
       }
@@ -539,17 +594,18 @@ export class Trip {
     this.v += (1 - Math.exp(-dt / (want > this.v ? 0.6 : 0.35))) * (want - this.v);
     const ends = leg.to - this.d;
     if (this.state === 'play' && (this.leg === this.legs.length - 1 || (!fly && this.legs[this.leg + 1]?.type === 'fly' && this.mode !== 'swim'))) this.v = Math.min(this.v, Math.max(1.5, ends * 0.9));
-    if (this.state === 'play' || this.state === 'dive') this.d = Math.min(leg.to, this.d + this.v * dt);
+    const moved = this.state === 'play' || this.state === 'dive' ? this.advance(this.v * dt, leg.to) : 0;
+    this.crew.rotation.x = this.tilt; this.crew.updateMatrixWorld(); this.controls = controls;
 
     this.players.forEach((p, i) => this.movePlayer(p, controls[i], did[i], dt, real));
     for (const p of this.players) for (const q of this.players) {       // gentle elbow room (in real time, like the steering it holds back)
       const dx = q.x - p.x, need = (this.soaring ? 2.2 : 2) - Math.abs(dx);
       if (q.i > p.i && need > 0 && Math.abs(q.y - p.y) < 1.8) { const push = (dx < 0 ? -1 : 1) * need * Math.min(0.5, real * 5), lim = this.soaring ? FLY.x : RUN.x; q.x = clamp(q.x + push, -lim, lim); p.x = clamp(p.x - push, -lim, lim); }
     }
-    this.track.position.z = this.d; this.lockShadows();
+    this.track.position.set(0, -this.B, this.d); this.lockShadows();
     this.fillGround(); this.spawn(); this.moveWater(); this.moveSwimAndSurf(dt); this.moveThings(dt); this.moveLoose(dt); this.moveSparks(dt); this.moveDust(dt); this.moveRings(dt);
     if (this.snow) { const a = this.snow.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 3, z = a.getZ(i) + this.v * dt; if (y < 0) y += 26; if (z > 10) z -= 88; a.setY(i, y); a.setZ(i, z); } a.needsUpdate = true; }
-    this.placeCamera(real); this.moveTrails(dt, this.d - was);
+    this.placeCamera(real); this.moveTrails(dt, moved);
     // The edges of the picture streak when the world really is going by fast: not in slow motion, and most of all in a dive.
     const g = this.rig, calm = 0.45 + 0.55 * Math.min(1, this.lively), dives = this.players.reduce((s, p) => s + p.dive, 0) / this.players.length;        // a dive counts by how many are diving
     const fast = this.state !== 'play' ? 0 : Math.min(1, g.kick * 0.018 + (fly ? (clamp((this.v / FLY.speed - 0.6) * 0.45, 0, 0.45) + dives * 0.55) * g.warp + g.low * 0.14 : 0)) * calm;        // never more blur than a full dive used to give
@@ -559,7 +615,7 @@ export class Trip {
   // `real` is the time that really went by: steering keeps to it, so slow motion never makes a traveller slow to turn.
   movePlayer(p, c, did, dt, real = dt) {
     const leg = this.legs[this.leg], swim = leg.type === 'swim', flying = (leg.type === 'fly' || swim) && this.state === 'play', near = leg.to - this.d, next = this.legs[this.leg + 1], diving = this.state === 'dive' || this.state === 'surface';
-    p.bump = Math.max(0, p.bump - dt);
+    p.bump = Math.max(0, p.bump - dt); p.away = !c.seen;        // things in the way never bump somebody who has stepped out of the picture
     const alone = !c.seen;                         // nobody there: the character drifts home and waits
     let steer = alone ? clamp((p.home - p.x) * 0.3, -1, 1) : flying ? c.steer : leg.type === 'surf' ? clamp(c.steer + c.runSteer * 0.6, -1, 1) : clamp(c.runSteer + c.steer * 0.7, -1, 1);
     if (this.state !== 'play') steer = clamp((p.home - p.x) * 0.5, -1, 1);
@@ -588,7 +644,7 @@ export class Trip {
       let duck = 0;
       if (landing) { const down = -(p.y - 1.5) / Math.max(0.35, near / Math.max(4, this.v)) * 1.3; p.vy += (1 - Math.exp(-dt / 0.12)) * (down - p.vy); p.y += p.vy * dt; if (p.y < floor) { p.y += (floor - p.y) * Math.min(1, dt * 9); p.vy = Math.max(p.vy, 0); } }
       else {
-        const go = rise(p, c, did, real, { floor, roof: FLY.roof, alone, home: FLY.cruise }); duck = go.duck;        // in real time, so slow motion never makes a jump feel late
+        const go = rise(p, c, did, real, { floor, roof: this.falling ? 7.5 : FLY.roof, alone, home: FLY.cruise }); duck = this.tilt < -0.7 ? 1 : go.duck;        // in real time, so slow motion never makes a jump feel late
         if (go.event) { this.emit(go.event); if (go.event === 'jump') this.puff(p.x, p.y - 0.8, 0.4 - p.ahead, '#ffffff', { n: 7, size: 0.7, push: 1.6, rise: 0.4, life: 0.6, alpha: 0.5 }); }
       }
       p.dive += (1 - Math.exp(-real / 0.1)) * (duck - p.dive);
@@ -600,18 +656,25 @@ export class Trip {
       if (this.state === 'dive' && !p.wet && p.y < WATER + 0.5) { p.wet = true; this.emit('splash'); this.ring(p.x, WATER + 0.3, -p.ahead, '#ffffff', 4, 0.6); this.burst(p.x, 0.2, -p.ahead, ['#ffffff', this.country.water, '#d8f6ff'], 26, 9); this.puff(p.x, 0, -p.ahead, '#ffffff', { n: 26, size: 1.5, push: 3.2, rise: 7, life: 0.9, alpha: 0.8, lift: -9 }); }
     } else {
       p.dive = 0;
-      const ground = 1.55; p.wantJump = did.jump ? 0.3 : p.wantJump - dt;      // a jump that comes a moment early still counts
-      if (p.wantJump > 0 && !alone && p.air < 0.05 && this.state === 'play') { p.vy = 10.4; p.air = 0.1; p.wantJump = 0; this.emit('jump'); }
+      const ground = 1.55, roofs = this.roofLeg === leg && this.roofs; p.wantJump = did.jump ? 0.3 : p.wantJump - dt;      // a jump that comes a moment early still counts
+      if (p.wantJump > 0 && !alone && p.air < 0.05 && this.state === 'play') { p.vy = 10.4; p.air = 0.1; p.wantJump = 0; this.emit('jump'); if (roofs) this.leap(p); }
+      if (alone && roofs && p.air < 0.05 && this.state === 'play') { const g = nextGap(this.roofs, this.d + p.ahead); if (g && g.from - this.d - p.ahead < 1.5) { p.air = 0.1; this.leap(p); } }        // nobody there: the character hops across alone
       p.vy -= 21 * dt; p.y += p.vy * dt;
-      if (p.y <= ground) { if (p.air > 0.05 && p.vy < -4) { this.emit('land'); this.burst(p.x, 0.3, -p.ahead, ['#ffffff', this.legs[this.leg].colors[0]], 8, 3); this.puff(p.x, 0.2, -p.ahead, this.ground0(), { n: 12, size: 0.9, push: 2.6, rise: 1.4, alpha: 0.5 }); } p.y = ground; p.vy = 0; p.air = 0; } else p.air = p.y - ground;
+      const gap = roofs && this.state === 'play' ? gapAt(this.roofs, this.d + p.ahead) : null;
+      if (gap && p.wantJump > 0 && !alone && p.leapt !== gap.i) { p.wantJump = 0; p.air = 0.1; this.leap(p); this.emit('jump'); }        // a jump that comes a moment late still counts
+      if (gap) {        // over the gap between two roofs. Nobody falls: whoever misses the jump is bounced back up, and loses a few coins
+        if (p.y < ground - 1.1) { const missed = p.leapt !== gap.i; p.leapt = gap.i; p.vy = clamp(10.5 * (gap.to + 1.5 - this.d - p.ahead) / Math.max(4, this.v), 6.5, 13); if (missed) { p.bump = 0.7; this.emit('bump', p); this.spill(p); } this.burst(p.x, p.y - 0.6, -p.ahead, ['#ffffff', '#ffd84a'], 10, 4); }
+        p.air = Math.max(0.1, p.y - ground);
+      } else if (p.y <= ground) { if (p.air > 0.05 && p.vy < -4) { this.emit('land'); this.burst(p.x, 0.3, -p.ahead, ['#ffffff', this.legs[this.leg].colors[0]], 8, 3); this.puff(p.x, 0.2, -p.ahead, this.ground0(), { n: 12, size: 0.9, push: 2.6, rise: 1.4, alpha: 0.5 }); } p.y = ground; p.vy = 0; p.air = 0; } else p.air = p.y - ground;
       p.pace = leg.type === 'surf' ? 0 : this.state === 'play' ? clamp(this.v / (RUN.speed * 0.85), 0, 1) : 0;
     }
     const f = p.fig, wob = p.bump > 0 ? Math.sin(p.bump * 26) * p.bump : 0;
     f.g.position.set(p.x, p.y + (p.pace && !p.air ? Math.abs(Math.sin(f.phase)) * 0.1 : 0), -p.ahead);
     f.g.rotation.set(this.state === 'dive' ? clamp(p.vy * 0.07, -1.1, 0.5) : 0, this.state === 'done' ? 0 : -p.roll * 0.25, wob * 0.8);
-    f.g.scale.setScalar(1.12);
+    const low = !flying && !diving && !p.air && !alone && c.duck > 0 ? 1 : 0; p.low = (p.low ?? 0) + (1 - Math.exp(-dt / 0.08)) * (low - (p.low ?? 0));        // on foot, a duck makes you small
+    f.g.scale.set(1.12, 1.12 * (1 - 0.4 * p.low), 1.12); f.g.position.y -= 0.6 * p.low;
     f.update(dt, this.t, { mode: flying || diving ? 'fly' : 'run', c, roll: flying ? p.roll : p.roll * 0.35, dive: p.dive, air: flying || diving ? 0 : p.air, pace: p.pace });
-    const foot = Math.sign(Math.sin(f.phase)); if (leg.type === 'run' && !p.air && p.pace > 0.08 && foot !== p.foot) this.footstep(p, foot); p.foot = foot;
+    const foot = Math.sign(Math.sin(f.phase)); if (leg.type === 'run' && !leg.roofs && !p.air && p.pace > 0.08 && foot !== p.foot) this.footstep(p, foot); p.foot = foot;
     if (flying && !swim && p.y < 3.4 && this.dry(this.d) < 0.3 && Math.random() < dt * 40) this.puff(p.x + (Math.random() - 0.5) * 2.4, WATER + 0.2, 0.6 - p.ahead, '#ffffff', { n: 2, size: 0.5, push: 1.4, rise: 2.6, life: 0.7, alpha: 0.55 });
     if (flying && !swim && p.y < 2.7 && this.dry(this.d) > 0.7 && Math.random() < dt * 24) this.puff(p.x + (Math.random() - 0.5) * 2.2, 0.25, 0.7 - p.ahead, this.ground0(), { n: 1, size: 0.8, push: 1.3, rise: 1.2, life: 0.8, alpha: 0.36 });
   }
@@ -620,14 +683,14 @@ export class Trip {
   spill(p) {
     const n = Math.min(CRASH, p.coins); if (!n) return;
     p.coins -= n; this.emit('spill', { p, n });
-    for (let i = 0; i < n; i++) { const o = this.build({ kind: 'coin', owner: p.i }), a = (i + 0.5) / n * Math.PI; o.position.set(p.x, p.y + 0.6, -p.ahead); this.scene.add(o); this.loose.push({ o, life: 1.5, v: new THREE.Vector3(Math.cos(a) * 6, 7 + Math.sin(a) * 4, 2 + Math.random() * 3) }); }
+    for (let i = 0; i < n; i++) { const o = this.build({ kind: 'coin', owner: p.i }), a = (i + 0.5) / n * Math.PI; o.position.set(p.x, p.y + 0.6, -p.ahead); this.crew.add(o); this.loose.push({ o, life: 1.5, v: new THREE.Vector3(Math.cos(a) * 6, 7 + Math.sin(a) * 4, 2 + Math.random() * 3) }); }
   }
   moveLoose(dt) {
     this.loose = this.loose.filter((q) => {
       q.life -= dt; q.v.y -= 20 * dt; q.o.position.addScaledVector(q.v, dt); q.o.rotation.y += dt * 9;
       if (q.o.position.y < 0.4 && q.v.y < 0) q.v.y *= -0.6;
       q.o.visible = q.life > 0.5 || Math.floor(q.life * 16) % 2 === 0;
-      if (q.life <= 0) this.scene.remove(q.o); return q.life > 0;
+      if (q.life <= 0) this.crew.remove(q.o); return q.life > 0;
     });
   }
 
@@ -636,21 +699,22 @@ export class Trip {
     const step = this.v * dt + 0.9;
     for (let n = this.live.length - 1; n >= 0; n--) {
       if (this.live[n].kind !== 'drift') this.live[n].o.visible = this.live[n].deep ? this.wet > 0.5 : this.live[n].kind !== 'scene' || this.wet < 0.5;       // the reef stays out of sight until you are under
-      const e = this.live[n], z = this.d - e.D, o = e.o;
-      if (z > (/coin|gem/.test(e.kind) ? 5 : e.kind === 'scene' ? 44 + (e.ahead ?? 0) + (e.wide ?? 0) * 0.6 : e.kind === 'landmark' ? 30 : Math.max(16, this.camera.position.z + 3)) || e.gone) { this.track.remove(o); this.live.splice(n, 1); if (/pillar|arch|hurdle|animal|landmark/.test(e.kind)) o.traverse((q) => q.geometry?.dispose()); continue; }
+      const e = this.live[n], z = e.s === undefined ? this.d - e.D : this.went - e.s, o = e.o;
+      if (z > (/coin|gem/.test(e.kind) ? 5 : e.kind === 'crane' ? 34 : e.kind === 'scene' ? 44 + (e.ahead ?? 0) + (e.wide ?? 0) * 0.6 : e.kind === 'landmark' ? 30 : Math.max(16, this.eye.z + 3)) || e.gone) { this.track.remove(o); this.live.splice(n, 1); if (/pillar|arch|hurdle|animal|landmark/.test(e.kind)) o.traverse((q) => q.geometry?.dispose()); continue; }
       if (e.kind === 'coin' || e.kind === 'gem') {
         o.rotation.y = this.t * 3 + e.D * 0.25;
         if (z < -17 || z > step + 3) continue;
+        const oy = e.s === undefined ? o.position.y - this.B : e.y;        // how high it is, as the travellers see it
         // Coins lean toward their owner: small hands, big help. Gems go to whoever gets there first.
         let best = null, bd = 99;
-        for (const p of e.kind === 'coin' ? [this.players[e.owner]] : this.players) { const d = Math.hypot(p.x - o.position.x, (p.y - o.position.y) * (this.mode === 'run' ? 0.7 : 1)); if (d < bd) { bd = d; best = p; } }
+        for (const p of e.kind === 'coin' ? [this.players[e.owner]] : this.players) { const d = Math.hypot(p.x - o.position.x, (p.y - oy) * (this.mode === 'run' ? 0.7 : 1)); if (d < bd) { bd = d; best = p; } }
         const pz = z + best.ahead;
         if (pz > step) continue;
-        if (pz > -7 && bd < 2.4) { const k = 1 - Math.exp(-dt * 9); o.position.x += (best.x - o.position.x) * k; o.position.y += (best.y - o.position.y) * k; }
+        if (pz > -7 && bd < 2.4) { const k = 1 - Math.exp(-dt * 9); if (e.s === undefined) { o.position.x += (best.x - o.position.x) * k; o.position.y += (best.y - oy) * k; } else { e.x += (best.x - e.x) * k; e.y += (best.y - e.y) * k; this.onPath(o, e); } }
         if (pz > -1.4 && bd < 1.5) {
           const gem = e.kind === 'gem'; e.gone = true; best.coins += gem ? 5 : 1;
-          if (gem) { this.rig.punch += 2.5 * this.zip; if (this.zip > 1.1) this.slowmo(0.65, 0.1, 3.5); this.ring(o.position.x, o.position.y, -best.ahead, '#ff8cc4'); }
-          this.burst(o.position.x, o.position.y, -best.ahead, gem ? ['#ff4fa0', '#ffffff', '#ffc62e'] : ['#ffd84a', '#ffffff'], gem ? 18 : 5, gem ? 7 : 4);
+          if (gem) { this.rig.punch += 2.5 * this.zip; if (this.zip > 1.1) this.slowmo(0.65, 0.1, 3.5); this.ring(o.position.x, oy, -best.ahead, '#ff8cc4'); }
+          this.burst(o.position.x, oy, -best.ahead, gem ? ['#ff4fa0', '#ffffff', '#ffc62e'] : ['#ffd84a', '#ffffff'], gem ? 18 : 5, gem ? 7 : 4);
           this.emit(gem ? 'gem' : 'coin', best);
         }
       } else if (e.kind === 'pillar' || e.kind === 'arch') {
@@ -666,7 +730,15 @@ export class Trip {
       } else if (e.kind === 'hurdle') {
         if (z > -Math.max(13, this.v * 1.25) && !e.told && !this.soaring) { e.told = true; this.hint('jump', 'Jump!'); }
         if (z < -5 || z > 5 || this.soaring) continue;
-        for (const p of this.players) if (!p.bump && Math.abs(z + p.ahead) < 0.8 && Math.abs(p.x - e.x) < e.w / 2 + 0.3 && p.air < 0.75) { p.bump = 0.7; if (p.air < 0.75) { p.vy = 7.4; p.air = 0.8; } this.v *= 0.6; this.emit('bump', p); this.spill(p); }
+        for (const p of this.players) if (!p.bump && !p.away && Math.abs(z + p.ahead) < 0.8 && Math.abs(p.x - e.x) < e.w / 2 + 0.3 && p.air < 0.75) { p.bump = 0.7; if (p.air < 0.75) { p.vy = 7.4; p.air = 0.8; } this.v *= 0.6; this.emit('bump', p); this.spill(p); }
+      } else if (e.kind === 'block') {        // on a roof: hop over it, or go round
+        if (e.style === 'vent' && z > -60 && Math.random() < dt * 5) this.puff(e.x, e.h, z, '#ffffff', { n: 1, size: 1.1, push: 0.5, rise: 2.2, life: 1.5, alpha: 0.32, lift: 0.8 });
+        if (z < -5 || z > 5 || this.soaring) continue;
+        for (const p of this.players) if (!p.bump && !p.away && Math.abs(z + p.ahead) < 1.2 && Math.abs(p.x - e.x) < e.w / 2 + 0.35 && p.air < e.h - 0.5) this.knock(p, Math.sign(p.x - e.x) || 1);
+      } else if (e.kind === 'crane') {
+        const a = Math.sin(this.t * 1.75 + e.phase) * 0.275, x = Math.sin(a) * CABLE; o.userData.swing.rotation.z = a;
+        if (z < -5 || z > 5 || this.soaring) continue;
+        this.players.forEach((p, i) => { if (!p.bump && !p.away && Math.abs(z + p.ahead) < 1.1 && Math.abs(p.x - x) < 1.75 && p.air < 2.1 && !(this.controls?.[i]?.duck > 0)) this.knock(p, Math.sign(p.x - x) || 1); });
       } else if (e.kind === 'drift') {
         o.visible = this.wet > 0.6 && this.leg === e.leg; o.position.x += Math.sin(e.turn) * dt * 1.6; o.position.y = e.y + Math.sin(this.t * 1.3 + e.D) * 0.5;
       } else if (e.kind === 'animal') {
@@ -683,6 +755,14 @@ export class Trip {
       const { hinge, loot } = this.chest.userData; loot.visible = true; hinge.rotation.x += (1 - Math.exp(-dt / 0.2)) * (-1.9 - hinge.rotation.x);
       if (Math.random() < dt * 14) this.burst(0, 2.8, -10, ['#ffc62e', '#ff4fa0', '#31c4d8', '#7bd14a', '#ffffff'], 6, 9);
     }
+  }
+
+  // A soft bump on the roofs: a hop to one side, and a few coins lost.
+  knock(p, way) { p.bump = 0.7; p.vy = 7.4; p.air = 0.8; p.vx = way * 10; this.v *= 0.8; this.emit('bump', p); this.spill(p); this.burst(p.x, p.y + 0.4, -p.ahead, ['#ffffff', '#ffd84a'], 8, 5); }
+  // A jump near the edge of a roof is always long enough to reach the next one.
+  leap(p) {
+    const at = this.d + p.ahead, g = gapAt(this.roofs, at) ?? nextGap(this.roofs, at); if (!g || g.from - at > 12) return;
+    p.vy = clamp(10.5 * (g.to + 1.4 - at) / Math.max(5, this.v), 10.4, 17); p.leapt = g.i;
   }
 
   // The shadow picture slides along with the land in whole dots, so the edges of shadows do not shimmer as the ground goes by.
@@ -707,6 +787,7 @@ export class Trip {
     const want = done ? [0, 4.2, 9.5, 0, 2.2, -10] : fly ? [ax * 0.55, ay * 0.72 + 3.4, 11.5, ax * 0.42, ay * 0.72 + 0.6, -12]
       : swim ? [ax * 0.55, ay * 0.6 + 3, 11, ax * 0.42, ay * 0.7 + 0.8, -12]
       : this.state === 'dive' ? [ax * 0.5, Math.max(1.6, ay * 0.55 + 2.2), 9.5, ax * 0.4, Math.max(-0.4, ay * 0.8), -6]        // follow them down to the water
+      : this.state === 'cliff' && this.legs[this.leg + 1]?.plunge ? [ax * 0.5, 6.4, 9, ax * 0.4, -3.2, -9]        // look over the edge
       : !play ? [ax * 0.5 + Math.sin(this.t * 0.45) * 1.5 / n * soft, mix(5.2, 4.1, soft), mix(10.5, Math.min(10.5, 7.6 + n), soft), ax * mix(0.35, 0.4, soft), mix(1.7, 2, soft), -10]       // waiting to take off: come in close
       : this.mode === 'surf' ? [ax * 0.5, mix(5.2, 4.4, soft), mix(10.5, 10.3, soft), ax * mix(0.35, 0.38, soft), mix(1.7, 1.6, soft), -10] : [ax * 0.5, 5.2, 10.5, ax * 0.35, 1.7, -10];
     if (swing > 0) { const c = Math.cos(swing), s = Math.sin(swing), mid = ax * 0.45; for (const i of [0, 3]) { const x = want[i] - mid, z = want[i + 2]; want[i] = mid + x * c + z * s; want[i + 2] = z * c - x * s; } }
@@ -743,7 +824,7 @@ export class Trip {
     g.kick += wide > g.kick ? Math.min((wide - g.kick) * ease(0.07), (snap ? 99 : dt) * 25 * clamp(zip, 0.7, 1.4)) : (wide - g.kick) * ease(0.45);        // wide in about a quarter of a second, never in one jump
     const fov = 58 - 9 * this.pull + g.kick * (1 - this.pull); if (Math.abs(fov - this.camera.fov) > 0.02) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.cam ??= want.slice(); want.forEach((w, i) => { this.cam[i] += (w - this.cam[i]) * (i === 1 ? ease(0.35 + 0.07 * soft - 0.08 * g.low) : i < 2 ? ease(0.35 + 0.07 * soft) : i > 2 ? ease(0.35 - 0.05 * soft) : k); });      // where it stands trails where it looks
-    const [x, y, z0, lx, ly, lz] = this.cam, z = z0 + g.lag, floor = Math.max(this.height(x, this.d - z), WATER + 0.25) + 1.05;        // never under the ground or the sea
+    const [x, y, z0, lx, ly, lz] = this.cam, z = z0 + g.lag, floor = this.falling ? -99 : Math.max(this.height(x, this.d - z), WATER + 0.25) - this.B + 1.05;        // never under the ground or the sea
     // Under an arch, or over it: the camera keeps to the travellers' side of the stone, and well clear of it. If some went over and
     // some under, it stays on the side it is already on. Which side is settled once, as the travellers pass the arch; the camera has
     // moved over by the time the stone reaches it, and eases back after.
@@ -756,7 +837,7 @@ export class Trip {
       if (near > (gap?.near ?? 0)) gap = { near, lo: e.camOver ? e.h + 2.75 : -99, hi: e.camOver ? 99 : e.h - 0.7 };
     }
     const clear = (h) => Math.max(gap ? mix(h, clamp(h, gap.lo, gap.hi), gap.near) : h, floor);
-    this.camera.position.set(x, clear(y), z); this.camera.lookAt(lx, ly, lz); this.sky.position.set(x, 0, 0);
+    this.camera.position.set(x, clear(y), z); this.camera.lookAt(lx, ly, lz); this.sky.position.set(x, -this.B * 0.3, 0);
     // Banking: tilt the horizon into the turn. Everyone's lean is averaged, so friends turning opposite ways keep it level.
     // The tilt is small (about 3 degrees on Gentle, 5 on Regular, 8 at the very most) and never jerks; there is none on foot, and a bump does not count.
     // It levels out over the last stretch before a landing, so the horizon is flat again by the time anyone is on foot.
@@ -769,6 +850,9 @@ export class Trip {
     for (const p of this.players) { spot.set(p.x, p.y, -p.ahead).applyMatrix4(this.camera.matrixWorldInverse); back = Math.max(back, (Math.abs(spot.x) + 1.4) / across + spot.z, (Math.abs(spot.y) + 1) / (T * 0.92) + spot.z); }
     if (Number.isFinite(back)) g.back += (back - g.back) * ease(back > g.back ? 0.12 : 0.7);        // (a window with no size for a moment must not leave a bad number behind)
     this.camera.translateZ(g.back); this.camera.position.y = clear(this.camera.position.y);
+    // Everything above is worked out as if forward were level. In the plunge the camera is then tipped over together with the travellers.
+    (this.eye ??= new THREE.Vector3()).copy(this.camera.position); (this.facing ??= new THREE.Quaternion()).copy(this.camera.quaternion);
+    if (this.tilt) { this.camera.position.applyQuaternion(this.crew.quaternion); this.camera.quaternion.premultiply(this.crew.quaternion); }
   }
   openChest() { this.open = true; }
   dispose() {

@@ -311,7 +311,7 @@ function simWants(i) {        // pretend players do whatever is being asked
   }
   if (screen !== 'trip' || !trip) return 'still';
   if (trip.state === 'ready') return 'still'; if (trip.state === 'cliff') return 'jump';
-  if (trip.mode === 'run' || trip.mode === 'surf') return trip.live.some((e) => e.kind === 'hurdle' && trip.d - e.D > -Math.max(7, trip.v * 0.6) && trip.d - e.D < 1) ? 'jump' : 'dance';
+  if (trip.mode === 'run' || trip.mode === 'surf') return trip.jumpSoon(trip.players[i]) ? 'jump' : 'dance';
   const p = trip.players[i], goal = trip.live.filter((e) => /coin|gem/.test(e.kind) && !e.gone && !(e.owner >= 0 && e.owner !== i) && trip.d - e.D < -3 && trip.d - e.D > -45).sort((a, b) => Math.hypot((a.D - trip.d) * 0.5, a.x - p.x) - Math.hypot((b.D - trip.d) * 0.5, b.x - p.x))[0];
   if (!goal) return 'out'; const dx = goal.x - p.x - p.vx * 0.2, dy = goal.y - p.y;
   return dy > 2 ? 'jump' : dy < -1.2 ? 'duck' : dx > 1.1 ? 'right' : dx < -1.1 ? 'left' : 'out';
