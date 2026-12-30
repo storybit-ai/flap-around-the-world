@@ -1,0 +1,134 @@
+import { Crowd } from './gestures.js';
+import { actor } from './synth.js';
+
+// The best camera to start with. Any other camera can be picked on the setup screen.
+const score = (label) => {
+  const s = label.toLowerCase();
+  if (/pocket|osmo|dji/.test(s)) return 5;
+  if (/realsense/.test(s)) return /rgb|color/.test(s) ? 4 : /depth|infrared|stereo/.test(s) ? -1 : 3;
+  if (/virtual|obs|ndi/.test(s)) return -2;
+  if (/iphone|continuity|desk view/.test(s)) return 1;
+  return 2;
+};
+
+// Opens a stream, but gives up if a camera that is already allowed sends no picture for 15 seconds.
+async function openStream(want) {
+  const allowed = await navigator.permissions?.query({ name: 'camera' }).then((p) => p.state === 'granted', () => false);
+  const asked = navigator.mediaDevices.getUserMedia(want);
+  if (!allowed) return asked;
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => {
+    asked.then((s) => s.getTracks().forEach((t) => t.stop()), () => {});
+    fail(new Error('The camera is connected but sent no picture. Unplug it, plug it back in, choose Webcam on its screen, then reload this page.'));
+  }, 15000); });
+  try { return await Promise.race([asked, late]); } finally { clearTimeout(timer); }
+}
+
+const ROOM = 5;      // how many people to follow while names are being called
+
+export class Camera {
+  constructor(video) {
+    this.video = video; this.crowd = new Crowd(1); this.room = new Crowd(ROOM); this.people = []; this.wide = false; this.heard = 0; this.controls = []; this.poses = [];
+    this.on = false; this.mirror = true; this.status = 'off'; this.fps = 0; this.ms = 0;
+    this.busy = false; this.stream = null; this.lastPose = 0;
+  }
+
+  setPeople(n) { this.crowd.setCount(n); this.controls = this.crowd.slots.map((s) => s.body.c); this.ask(); }
+  ask() { this.worker?.postMessage({ type: 'people', people: this.wide ? ROOM : this.crowd.count, wide: this.wide }); }
+
+  // Watch everyone in the room, not just as many people as there are players, so someone on the couch cannot take a player's place.
+  watch(wide) { if (wide === this.wide) return; this.wide = wide; if (wide) { this.room.setCount(ROOM); this.people = this.room.slots.map((s) => s.body.c); } this.ask(); }
+  // Where each player is standing in the picture, left to right, and a way to give them new seats without losing track of them.
+  spots() { return this.crowd.slots.map((s) => (s.x !== null && this.lastPose - s.last < 1.5 ? s.x : null)); }
+  reseat(order) { this.crowd.slots = order.map((k) => this.crowd.slots[k]); this.controls = this.crowd.slots.map((s) => s.body.c); }
+  // who[i]: which person in the room sits in seat i.
+  place(who) { this.crowd.place(who.map((k) => { const s = this.room.slots[k]; return s && s.x !== null ? { x: s.x, S: s.S } : null; }), this.lastPose); this.controls = this.crowd.slots.map((s) => s.body.c); }
+  // If the tracker goes quiet, nobody is "seen" any more, and it is asked again. Without this, the last picture would seem to last forever.
+  check() {
+    if (!this.on || this.status !== 'ready' || !this.heard) return; const quiet = performance.now() - this.heard;
+    if (quiet > 2000) for (const c of [...this.controls, ...this.people]) { c.seen = false; c.hand = null; }
+    if (quiet > 6000 && this.busy) { this.busy = false; this.heard = performance.now() - 2001; }
+  }
+
+  static async list() {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    return all.filter((d) => d.kind === 'videoinput').sort((a, b) => score(b.label) - score(a.label));
+  }
+
+  // Opens a camera. With no id, asks for permission and then picks the best one attached.
+  async open(id) {
+    this.close();
+    // Keep this at 30 frames a second. Asking for 60 makes the Pocket 3 send 4K H.264, which macOS cannot decode.
+    const size = { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } };
+    // When the camera is already allowed, go straight to the best one instead of opening the default first.
+    if (!id) { const best = (await Camera.list())[0]; if (best?.label) id = best.deviceId; }
+    const get = (video) => openStream({ video, audio: false });
+    let stream = await get(id ? { ...size, deviceId: { exact: id } } : size);
+    const devices = await Camera.list();
+    const using = stream.getVideoTracks()[0].getSettings().deviceId;
+    if (!id && devices[0] && devices[0].deviceId !== using) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = await get({ ...size, deviceId: { exact: devices[0].deviceId } });
+    }
+    this.stream = stream; this.video.srcObject = stream;
+    await this.video.play();
+    this.on = true;
+    const track = stream.getVideoTracks()[0];
+    track.addEventListener('ended', () => { this.on = false; this.status = 'unplugged'; });
+    this.loop();
+    return { devices, id: track.getSettings().deviceId, label: track.label };
+  }
+
+  close() { this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null; this.on = false; this.poses = []; }
+
+  loadTracker(kind = 'full') {
+    return (this.loading ??= new Promise((done, fail) => {
+      this.status = 'loading';
+      this.worker = new Worker(new URL('./pose-worker.js', import.meta.url), { type: 'module' });
+      this.worker.onerror = (e) => { this.status = 'failed'; this.loading = null; fail(new Error(e.message || 'The body tracker could not load. Check the internet connection.')); };
+      this.worker.onmessage = ({ data }) => {
+        if (data.type === 'ready') { this.status = 'ready'; this.delegate = data.on; this.setPeople(this.crowd.count); done(); }
+        if (data.type === 'poses') this.receive(data);
+        if (data.type === 'lighter') this.onLighter?.();
+        if (data.type === 'error') {
+          this.busy = false; console.warn('tracker:', data.message);
+          if (data.fatal) { this.status = 'failed'; this.loading = null; fail(new Error(data.message)); }
+        }
+      };
+      this.worker.postMessage({ type: 'load', people: this.crowd.count, kind });
+    }));
+  }
+
+  loop() {
+    const stream = this.stream;
+    const tick = async () => {
+      if (this.stream !== stream || !stream) return;
+      if (!this.busy && this.status === 'ready' && this.video.readyState >= 2) {
+        this.busy = true;
+        try {
+          const bitmap = await createImageBitmap(this.video);
+          this.worker.postMessage({ type: 'frame', bitmap, t: performance.now() }, [bitmap]);
+        } catch { this.busy = false; }
+      }
+      this.video.requestVideoFrameCallback(tick);
+    };
+    this.video.requestVideoFrameCallback(tick);
+  }
+
+  receive({ poses, t, ms }) {
+    this.busy = false; this.heard = performance.now();
+    const now = t / 1000, gap = now - this.lastPose;
+    this.lastPose = now; this.ms += 0.1 * (ms - this.ms);
+    if (gap > 0 && gap < 1) this.fps += 0.1 * (1 / gap - this.fps);
+    this.poses = poses;
+    const aspect = (this.video.videoWidth || 16) / (this.video.videoHeight || 9);
+    this.aspect = aspect;
+    this.controls = this.crowd.update(poses, now, { aspect, mirror: this.mirror });
+    if (this.wide) this.people = this.room.update(poses, now, { aspect, mirror: this.mirror });
+  }
+
+  // Feeds pretend players through the same path as the real tracker (?sim=N).
+  simulate(t, wants) {
+    this.receive({ poses: this.crowd.slots.map((_, i) => actor(i, this.crowd.count, t, wants(i), this.mirror)), t: t * 1000, ms: 0 });
+  }
+}

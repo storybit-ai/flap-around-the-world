@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flap Around the World</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 18 30 4 20 28 14 20Z' fill='%23e2483d'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js"}}</script>
+</head>
+<body data-screen="setup">
+<canvas id="world" aria-label="Game view"></canvas>
+
+<!-- Grown-up setup -->
+<section id="setup" class="screen">
+  <div class="brand"><h1>Flap<br>Around<br>the World</h1><p>Your arms are the wings.</p></div>
+  <form class="card" onsubmit="return false">
+    <div class="view"><video id="video" playsinline muted hidden></video><canvas id="preview" width="960" height="540"></canvas>
+      <button type="button" id="camOn" class="big">Turn on camera</button><p id="camMsg" role="status"></p></div>
+    <label class="line" id="camRow" hidden><span>Camera</span><select id="camPick"></select></label>
+    <fieldset class="line"><legend>Camera is</legend><div class="seg" data-set="spot"><button type="button" data-v="front">By the wall, facing you</button><button type="button" data-v="behind">Behind you</button></div></fieldset>
+    <fieldset class="line"><legend>Players</legend><div class="seg" data-set="players"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></fieldset>
+    <fieldset class="line"><legend>Speed</legend><div class="seg" data-set="pace"><button type="button" data-v="0.72">Gentle</button><button type="button" data-v="1">Regular</button><button type="button" data-v="1.35">Zoomy</button></div></fieldset>
+    <fieldset class="line"><legend>View</legend><div class="seg" data-set="moves"><button type="button" data-v="0">Steady</button><button type="button" data-v="1">Swoopy</button><button type="button" data-v="1.4">Extra swoopy</button></div></fieldset>
+    <fieldset class="line"><legend>Sound</legend><div class="seg many" data-set="sound"><button type="button" data-v="voice">Voice</button><button type="button" data-v="music">Music</button></div></fieldset>
+    <div class="go"><button type="button" id="start" class="big" disabled>Start</button><button type="button" id="keysOnly" class="link">Try it with the keyboard</button></div>
+  </form>
+</section>
+
+<!-- Stand where the camera can see you -->
+<section id="ready" class="screen"><h2>Arms out like wings!</h2><canvas id="mirror" width="1440" height="810"></canvas><div class="badges"></div><p class="tip" role="status"></p></section>
+
+<!-- Who is playing -->
+<section id="who" class="screen"><h2>Who is playing?</h2><div class="people"></div><button type="button" class="big" data-pick id="same" hidden></button></section>
+
+<!-- Pick a country -->
+<section id="travel" class="screen"><h2>Where should we fly?</h2><div class="tags"></div></section>
+
+<div id="splash"></div>
+
+<!-- In the air -->
+<section id="trip" class="screen">
+  <div class="path"><div class="way"></div><div class="plane"><svg viewBox="0 0 32 32"><path d="M2 14 30 3 21 28 14 19Z"/></svg></div></div>
+  <div class="hint" role="status"><div class="disc"></div><strong></strong></div>
+  <div class="friend"><img alt=""><div><strong></strong><p></p></div></div>
+  <div class="scores"></div>
+  <canvas id="mini" width="320" height="180"></canvas>
+</section>
+
+<section id="puzzle" class="screen" hidden><div class="locks"></div><h2 class="ask"></h2><div class="stage"></div><div class="tiles"></div><div class="count" aria-live="polite"></div></section>
+
+<!-- One player at a time -->
+<section id="solo" class="screen"><div class="hearts"></div><div class="far"><b>0</b></div><div class="best">Best <b>0</b></div><canvas id="spot" width="480" height="270"></canvas><div class="turn"><div class="disc"></div><div><strong></strong><p></p></div></div></section>
+
+<section id="stamp" class="screen"><div class="passport"><div class="page"></div></div><h2></h2><div class="tally"></div><button type="button" class="big" data-pick id="again">Fly somewhere new</button></section>
+
+<!-- Calling a name, and watching for a raised hand -->
+<div id="call" hidden><h2></h2><div class="lens"><canvas width="1280" height="720"></canvas><div class="tick"><svg viewBox="0 0 100 100"><path d="M22 54 43 74 80 30"/></svg></div></div><p></p><div class="roll"></div></div>
+
+<div id="wait" hidden><div class="disc"></div><strong></strong></div>
+<div id="hands"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

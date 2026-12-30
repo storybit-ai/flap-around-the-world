@@ -1,0 +1,9 @@
+# Real players' names stay on your own computer
+js/family.js
+# Recorded voices can include those names
+voice/
+
+.env*
+.vercel
+node_modules/
+.DS_Store
