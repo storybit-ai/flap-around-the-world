@@ -201,13 +201,13 @@ export class Trip {
   }
   moveWater() {
     let wet = false; for (let D = this.d - 14; D < this.d + 170 && !wet; D += 8) wet = this.dry(D) < 0.98 || !!this.blend(D).a.open;
-    this.water.mesh.visible = wet && this.wet < 0.4; this.water.uniforms.uD.value = this.d; this.air();
+    this.water.mesh.visible = wet && this.wet < 0.4; this.water.uniforms.uD.value = this.d; this.weather();
   }
   // What the shared materials need to know about this trip: its clock, how far it has gone, how dark the cloud shadows are and how high the sea comes.
   // Cloud shadows drift over everything, except down under the sea where the light is already dancing.
-  air() { shared.uTime.value = this.t; shared.uTravel.value = this.d; shared.uAir.value.set((this.country.clouds ?? 0.4) * (1 - this.wet), mix(WATER, 15, smooth(0, 1, this.wet)) - this.B); }
+  weather() { shared.uTime.value = this.t; shared.uTravel.value = this.d; shared.uAir.value.set((this.country.clouds ?? 0.4) * (1 - this.wet), mix(WATER, 15, smooth(0, 1, this.wet)) - this.B); }
   // Called just before the picture is drawn.
-  reflect(renderer) { this.air(); if (this.water.mesh.visible) this.water.mirror(renderer, this.scene, this.camera, this.look.mirror); }
+  reflect(renderer) { this.weather(); if (this.water.mesh.visible) this.water.mirror(renderer, this.scene, this.camera, this.look.mirror); }
   // Light from the whole sky looks best, but it is a lot of work for every dot. Simple pictures use one soft light instead.
   lightUp() { this.scene.environment = plain.on ? null : this.light; this.hemi.intensity = this.scene.environment ? 0.35 : 2; }
   // Gets the next big thing ready while everyone waits to take off, one each time it is called, so nothing has to be built in mid-air.
