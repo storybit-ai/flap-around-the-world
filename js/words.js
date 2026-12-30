@@ -7,7 +7,8 @@ export const SAY = {
   games: "Let's play some games!", gamesDone: 'Great playing, everybody!',
   bonus: 'Bonus round! Fly through the cave!', aside: 'Everybody else, sit down!', record: 'Wow! That is a new record!', nice: 'Great flying!',
   race: 'Rainbow Race! Fly through the rings to zoom ahead!', raceGo: 'Go!', raceLast: 'Almost there!', raceDone: 'What a race! Hooray for everybody!',
-  hints: ['Arms out like wings!', 'Tilt to turn!', 'Jump to fly!', 'Lean to steer!', 'Jump!', 'Bend low, then stand up tall!', 'Bend down to go down!', 'Bend down low!', 'Dive in!', 'Stand tall to fly high! Bend down to fly low!', 'Stand tall to swim up! Bend down to swim down!', 'Surf! Arms out, and lean!'],
+  hints: ['Arms out like wings!', 'Tilt to turn!', 'Jump to fly!', 'Lean to steer!', 'Jump!', 'Bend low, then stand up tall!', 'Bend down to go down!', 'Bend down low!', 'Dive in!', 'Stand tall to fly high! Bend down to fly low!', 'Stand tall to swim up! Bend down to swim down!', 'Surf! Arms out, and lean!',
+    'Lean to carve! Bend down to go fast!', 'Lean left and right to carve!', 'Bend low to go fast!', 'Big jump! Arms out!', 'Duck!', 'Ride up the sides!', 'Fly! Bend low to dive!'],
   arm: 'Hold your arm out to the side to pick!',
   count: 'How many do you see?', pattern: 'What comes next?', copy: 'Watch, then copy me!', yourTurn: 'Your turn!',
   odd: 'Which one is different?', shadow: 'Whose shadow is this?', biggest: 'Which one is the biggest?', smallest: 'Which one is the smallest?', memory: 'Look carefully! Remember who is here.', hiding: 'Who is hiding?',
@@ -29,6 +30,7 @@ export const ANIMAL_WORDS = {
   kangaroo: ['kangaroo', 'el canguro'], koala: ['koala', 'el koala'], penguin: ['penguin', 'el pingüino'], seal: ['seal', 'la foca'], whale: ['whale', 'la ballena'], flamingo: ['flamingo', 'el flamenco'], condor: ['condor', 'el cóndor'],
   polarbear: ['polar bear', 'el oso polar'], reindeer: ['reindeer', 'el reno'], pigeon: ['pigeon', 'la paloma'], squirrel: ['squirrel', 'la ardilla'], camel: ['camel', 'el camello'], donkey: ['donkey', 'el burro'], dolphin: ['dolphin', 'el delfín'], turtle: ['turtle', 'la tortuga'],
   monkey: ['monkey', 'el mono'], boa: ['snake', 'la serpiente'], sloth: ['sloth', 'el perezoso'], macaw: ['macaw', 'el guacamayo'], riverdolphin: ['pink dolphin', 'el delfín rosado'],
+  ibex: ['ibex', 'el íbice'], marmot: ['marmot', 'la marmota'], eagle: ['eagle', 'el águila'], snowhare: ['hare', 'la liebre'], stbernard: ['dog', 'el perro'],
 };
 export const ask = {
   mix: (a, b) => `What do ${a} and ${b} make?`, made: (a, b, c) => `${a} and ${b} make ${c}!`, shape: (s) => `Find the ${s}!`, letter: (k) => `What letter does ${ANIMAL_WORDS[k][0]} start with?`,

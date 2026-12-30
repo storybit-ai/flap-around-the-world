@@ -145,7 +145,7 @@ export function surface({ ground = false, rim = 0, rides = false } = {}) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), smoothstep(-.12, .06, lap) * (1. - smoothstep(.12, .55, lap)) * smoothstep(.35, .6, fine.r + .12) * .85 * uLap);
           #ifndef PLAIN
           // What the land is made of. The last number of 'surf' says: above zero is loose sand, below zero is dried mud.
-          float dry = 1. - smoothstep(-.5, .1, under), sandy = max(0., vSurf.w) * max(dry, smoothstep(1.5, 4., under) * .85), cracked = max(0., -vSurf.w) * dry;        // the sea floor ripples too, but not where waves wash the beach
+          float dry = 1. - smoothstep(-.5, .1, under), sandy = max(0., vSurf.w) * (1. - snowy) * max(dry, smoothstep(1.5, 4., under) * .85), cracked = max(0., -vSurf.w) * dry;        // the sea floor ripples too, but not where waves wash the beach
           float crag = smoothstep(.05, .2, 1. - normalize(vFacing).y + (fine.g - .5) * .07 + (broad.r - .5) * .06) * (1. - snowy) * dry;
           if (crag > .01) {                                                                  // bare rock wherever it is too steep for anything to grow
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * .85, uRock, .42) * (.66 + band * .5 + (fine.r - .5) * .3), crag * .8); bumpy = mix(bumpy, 1., crag);
@@ -161,7 +161,9 @@ export function surface({ ground = false, rim = 0, rides = false } = {}) {
           }
           if (snowy > .01) {                                                                 // long drifts the wind carves in snow
             vec4 drift = texture2D(uGrain, vec2(vAt.x * .21 + macro * 2.7, vAt.z * .05));
-            diffuseColor.rgb *= 1. - snowy * (1. - drift.r) * vec3(.13, .09, .04); slope += vec3(drift.b - .5, 0., (drift.a - .5) * .25) * snowy * 2.4;
+            diffuseColor.rgb *= 1. - snowy * (1. - drift.r) * vec3(.13, .09, .04); slope += vec3(drift.b - .5, 0., (drift.a - .5) * .25) * snowy * (2.4 - 1.5 * max(0., vSurf.w));
+            float comb = max(0., vSurf.w) * snowy * (1. - smoothstep(.5, 1.6, fwidth(vAt.x * 16.)));        // a freshly combed piste: fine lines running down the mountain
+            diffuseColor.rgb *= 1. - comb * (.5 + .5 * sin(vAt.x * 16.)) * vec3(.13, .09, .04); slope += vec3(cos(vAt.x * 16.), 0., 0.) * comb * .5;
           }
           #endif
         #endif

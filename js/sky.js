@@ -1,6 +1,7 @@
 // The sky, the far-off mountains, and the light they throw on everything (a sky made here, used like an HDRI photo).
 import * as THREE from 'three';
 import { horizon } from './places.js';
+import { panorama } from './alps.js';
 import { grain, shared, noise3, mix, smooth } from './surfaces.js';
 
 export const SUN = new THREE.Vector3(-120, 112, -330).normalize();          // where you see it
@@ -68,6 +69,7 @@ function ridge(country, far, seed) {
 export function makeSky(country) {
   const g = new THREE.Group(), seed = country.ridge ?? country.name.length;
   g.add(dome(country, false)); if (country.horizon) { g.add(horizon(country.horizon, country.sky.low)); return g; }
+  if (country.slope) { g.add(panorama(country)); return g; }
   for (const far of [2, 1, 0]) g.add(ridge(country, far, seed + far * 5));
   return g;
 }
