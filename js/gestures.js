@@ -41,7 +41,8 @@ class Steady {
 
 export function blankControls() {
   return {
-    seen: false, steer: 0, runSteer: 0, spread: 0, tuck: false, run: 0, flaps: 0, flapPower: 1, jumps: 0, strokes: 0,
+    seen: false, steer: 0, runSteer: 0, spread: 0, tuck: false, run: 0, flaps: 0, flapPower: 1, jumps: 0, hops: 0,       // jumps: every jump, for on foot. hops: only those that go above standing height, for in the air
+    strokes: 0,
     duck: 0, crouch: 0, armsOut: false, armsUp: false, handUp: false, pose: null, fit: 'none',
     armL: { up: -1.2, fore: -1.2 }, armR: { up: -1.2, fore: -1.2 },   // radians: 0 is straight out, + is up
     hand: null, points: null,
@@ -59,7 +60,7 @@ export class Body {
     this.hist = []; this.flapReady = true; this.trough = 0;
     this.legSide = 0; this.legMean = 0; this.steps = [];
     this.bobMean = null; this.armUp = [false, false];
-    this.base = null; this.lastY = null; this.air = false; this.jumpT = -9;
+    this.base = null; this.lastY = null; this.air = false; this.jumpT = this.hopT = -9;
     this.homeX = null; this.tuckT = 0; this.stand = null; this.standS = null; this.quick = new Steady(4, 14); this.duckT = 0; this.foot = null; this.top = null; this.handSide = null;
   }
 
@@ -175,9 +176,9 @@ export class Body {
     const rise = (this.base - y) / S, vel = (this.lastY - y) / dt / S;
     this.lastY = y;
     if (!c.crouch) this.top = this.stand;        // standing height from before any bend
-    const above = (this.top ?? null) === null || (this.top - (lm[11].y + lm[12].y) / 2) / Math.max(this.standS, 0.02) > 0.04;        // higher than standing: getting up from a bend is not a jump
+    const above = (this.top ?? null) === null || (this.top - (lm[11].y + lm[12].y) / 2) / Math.max(this.standS, 0.02) > 0.04;        // higher than standing: getting up from a bend is not a hop
     if (!this.air) {
-      if (((rise > TUNE.jumpRise && vel > 0.4) || (rise > TUNE.quickRise && vel > TUNE.quickSpeed)) && t - this.jumpT > 0.5 && above) { c.jumps++; this.air = true; this.jumpT = t; }
+      if (((rise > TUNE.jumpRise && vel > 0.4) || (rise > TUNE.quickRise && vel > TUNE.quickSpeed)) && t - this.jumpT > 0.5) { c.jumps++; if (above) { c.hops++; this.hopT = t; } this.air = true; this.jumpT = t; }
       else {        // while knees are bent, remember where standing was: getting up from a duck is not a jump
         this.lowT = rise < -0.08 ? (this.lowT ?? 0) + dt : 0;
         this.base += ease(dt, this.lowT === 0 ? 0.9 : Math.abs(S / (this.standS ?? S) - 1) > 0.06 ? 0.4 : this.lowT > 6 ? 1.5 : 14) * (y - this.base);
@@ -200,7 +201,7 @@ export class Body {
     const shrunk = feet === null && moved > 0.06 && !walked;        // no feet to go by: bending forward, or a step back? Give it a while
     if (!this.air && !(landing && sunk > 0)) this.stand += ease(dt, sunk < 0 ? 0.25 : walked ? 0.4 : sunk < TUNE.bendDead ? 1.6 : shrunk ? 6 : sunk < 0.14 ? (feet === null ? 60 : 120) : 600) * (tall - this.stand);
     // --- how low you are, all the way from standing tall (0) to the lowest bend (1). This is the height you fly at.
-    const bent = landing ? Math.min(c.crouch, 0.3) : clamp((sunk - TUNE.bendDead) / (TUNE.bendFull - TUNE.bendDead), 0, 1);
+    const bent = t - this.hopT < 0.75 ? Math.min(c.crouch, 0.3) : clamp((sunk - TUNE.bendDead) / (TUNE.bendFull - TUNE.bendDead), 0, 1);
     c.crouch += ease(dt, 0.05) * (bent - c.crouch); if (c.crouch < 0.004) c.crouch = 0;
 
     // --- a named pose, for the copy-me puzzle

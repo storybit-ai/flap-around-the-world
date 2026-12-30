@@ -173,7 +173,7 @@ test('how low you bend is how low you fly: it rises with depth, and holds for as
     const some = go({ duck: 0.2 }, 0.5), more = go({ duck: 0.35 }, 0.5), all = go({ duck: 0.6 }, 0.5);
     assert.ok(some > 0.15 && some < 0.4 && more > some + 0.2 && all > 0.95, `${some} ${more} ${all}`);
     const held = go({ duck: 0.35 }, 0.5), after = go({ duck: 0.35 }, 10); assert.ok(held - after < 0.2, `drifted from ${held} to ${after}`);
-    assert.ok(go({}, 0.4) < 0.03, `back up: ${body.c.crouch}`); assert.equal(body.c.jumps, 0);
+    assert.ok(go({}, 0.4) < 0.03, `back up: ${body.c.crouch}`); assert.equal(body.c.hops, 0);
   }
 });
 test('standing tall stays at the top while you tilt, flap, jump, or walk nearer and farther', () => {
@@ -189,5 +189,13 @@ test('a whole minute of bending up and down does not wear the controls out', () 
     const body = new Body(); play(() => ({ hideLegs }), 1.5, { body });
     play((t) => ({ hideLegs, duck: 0.3 + 0.12 * Math.sin(t * 1.3) }), 60, { body, t0: 1.5 }); play(() => ({ hideLegs, duck: 0.31 }), 1, { body, t0: 61.5 });
     assert.ok(body.c.crouch > (hideLegs ? 0.2 : 0.42), `${hideLegs}: ${body.c.crouch}`);
+  }
+});
+
+test('on foot, every jump counts: while running, from a crouch, after stepping back, and with no feet in the picture', () => {
+  for (const hideLegs of [false, true]) for (const back of [0, 0.03]) {
+    const body = new Body(), run = (t) => ({ hideLegs, armL: -60, armR: -60, leg: Math.sin(t * 9), S: 0.15 - back * Math.min(1, t / 2), y: 0.45 + back * 0.8 * Math.min(1, t / 2) });
+    play((t) => { const k = t % 1.6, n = t > 3 ? k : 0; return { ...run(t), duck: n > 0.75 && n < 0.95 ? 0.18 : 0, hop: n > 1 && n < 1.4 ? 0.35 * Math.sin((n - 1) / 0.4 * Math.PI) : 0 }; }, 3 + 1.6 * 5, { body });
+    assert.ok(body.c.jumps >= 5 && body.c.jumps <= 6, `legs hidden ${hideLegs}, back ${back}: ${body.c.jumps}`);
   }
 });

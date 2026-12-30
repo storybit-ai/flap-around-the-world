@@ -79,7 +79,7 @@ export class Trip {
     this.players = Array.from({ length: players }, (_, i) => {
       const home = (i - (players - 1) / 2) * (players > 3 ? 4 : 4.4), fig = new Flyer(i);
       fig.g.position.set(home, 1.5, 0); this.crew.add(fig.g);
-      return { i, home, fig, x: home, y: 1.55, vx: 0, vy: 0, coins: 0, gems: 0, flaps: 0, jumps: 0, bump: 0, air: 0, roll: 0, dive: 0,
+      return { i, home, fig, x: home, y: 1.55, vx: 0, vy: 0, coins: 0, gems: 0, flaps: 0, jumps: 0, hops: 0, bump: 0, air: 0, roll: 0, dive: 0,
         strokes: 0, swim: 0, wantJump: 0, ahead: 0, stagger: players > 1 ? (i % 2 ? 1.1 : -1.1) : 0 };     // ahead: how far in front of the group
     });
     this.plan(players);
@@ -549,7 +549,7 @@ export class Trip {
     this.t += dt; this.stateT += dt;
     const leg = this.legs[this.leg], active = controls.filter((c) => c.seen), fly = leg.type === 'fly';
     // Moves made before they could matter are forgotten.
-    const did = this.players.map((p, i) => { const c = controls[i], o = { flap: c.flaps > p.flaps, jump: c.jumps > p.jumps, stroke: c.strokes > p.strokes || c.flaps > p.flaps }; p.flaps = c.flaps; p.jumps = c.jumps; p.strokes = c.strokes; return o; });
+    const did = this.players.map((p, i) => { const c = controls[i], o = { flap: c.flaps > p.flaps, jump: this.soaring ? c.hops > p.hops : c.jumps > p.jumps, stroke: c.strokes > p.strokes || c.flaps > p.flaps }; p.flaps = c.flaps; p.jumps = c.jumps; p.hops = c.hops; p.strokes = c.strokes; return o; });
     this.fact = Math.max(0, this.fact - dt);
     while (this.cues.length && this.cues[0].D < this.d) { const q = this.cues.shift(); if (this.d - q.D < 6) this.emit('hint', { ...q, now: true }); }
 

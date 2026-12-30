@@ -10,7 +10,7 @@ export class Keys {
     addEventListener('keydown', (e) => {
       if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
       MAPS.forEach((m, i) => { if (Object.values(m).includes(e.code)) { this.c[i].usedAt = this.t; if (e.code.startsWith('Arrow') || (e.code === 'Space' && e.target.tagName !== 'BUTTON')) e.preventDefault(); }
-        if (!e.repeat && (e.code === m.up || e.code === m.jump)) { this.c[i].flaps++; this.c[i].strokes++; this.c[i].beat = 0.28; } if (!e.repeat && e.code === m.jump) this.c[i].jumps++; });
+        if (!e.repeat && (e.code === m.up || e.code === m.jump)) { this.c[i].flaps++; this.c[i].strokes++; this.c[i].beat = 0.28; } if (!e.repeat && e.code === m.jump) { this.c[i].jumps++; this.c[i].hops++; } });
       this.held.add(e.code);
     });
     addEventListener('keyup', (e) => this.held.delete(e.code)); addEventListener('blur', () => this.held.clear());

@@ -89,7 +89,7 @@ export class Tunnels {
   drop(o) { this.track.remove(o); o.traverse((m) => { if (m.isMesh && !keep.has(m.geometry)) m.geometry.dispose(); }); }
   update(dt, c, ready = c.seen && c.armsUp) {
     this.t += dt; this.bump = Math.max(0, this.bump - dt); this.reflect();
-    const flap = c === this.by && c.flaps > this.flaps; const jump = c === this.by && c.jumps > this.jumps; this.flaps = c.flaps; this.jumps = c.jumps; this.by = c;
+    const flap = c === this.by && c.flaps > this.flaps; const jump = c === this.by && c.hops > this.jumps; this.flaps = c.flaps; this.jumps = c.hops; this.by = c;
     if (this.state === 'ready') { this.y = 6 + Math.sin(this.t * 2) * 0.3; if (ready && this.t > 3) { this.state = 'play'; this.lift = 0.15; this.punch += 6 * this.zip; this.emit('go'); } }
     if (this.state === 'play') {
       this.v += (1 - Math.exp(-dt / 0.6)) * ((11 + Math.min(6, this.score * 0.25)) * this.pace - this.v); this.d += this.v * dt;
