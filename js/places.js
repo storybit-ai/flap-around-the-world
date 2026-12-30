@@ -128,7 +128,7 @@ function brooklyn() {
 // --- Hawaii ---------------------------------------------------------------------
 // Where the face of the sea cliff is, at a distance along the trip and a height from 0 to 1. Deep folds run down it.
 const soft = (q) => Math.sqrt(q * q + 0.03) - 0.17;        // rounded ridges, not knife edges
-function face(D, v, side, base, e) {
+export function face(D, v, side, base, e) {
   const far = D * 0.011 + side * 40, fold = soft(noise3(D * 0.062, side * 9, 2) * 2 - 1), rib = soft(noise3(D * 0.17, v * 0.6 + side * 5, 7) * 2 - 1), grow = Math.min(smooth(e.start - 10, e.start + 75, D), 1 - smooth(e.stop - 75, e.stop + 10, D)), H = (38 + noise3(far, 3, 1) * 46 - fold * 9) * grow + 1;
   const back = v ** 1.35 * 17 + fold * 13 * mix(0.45, 1, v) - rib * 3.2 + (noise3(D * 0.3, v * 7, side * 3) - 0.5) * 2.2;
   return [side * (base + back + (1 - grow) * 30), v * H - 3, H, fold, rib];

@@ -12,6 +12,7 @@ import { PLACES, WHOLE, LONG, cityPillar } from './places.js';
 import { reefPillar } from './wild.js';
 import { BLOCKS, CABLE, block } from './rooftops.js';
 import { roofPlan, roofTop, gapAt, nextGap, plungePath } from './plunge.js';
+import { RELIEF, wild, amazonThing, amazonLife } from './amazon.js';
 
 const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -75,6 +76,8 @@ export class Trip {
     // The world slides down by B, and the travellers and the camera are tipped by `tilt` together, so running and flying work just as they do on the ground.
     const up = this.legs.find((l) => l.roofs), down = this.legs.find((l) => l.plunge);
     this.roofLeg = up; this.roofs = up ? roofPlan(up, this.rnd) : null; this.path = down && up ? plungePath(down.from, this.roofs.at(-1).top) : null;
+    // Legs that are `high` meters up are lifted whole, ground, river and all, until a `plunge` leg takes everyone over the edge (the `lip`).
+    const over = this.legs.find((l) => l.high); if (over) { this.up = over.high; this.lip = down ? down.from : 1e9; if (down) this.path = plungePath(down.from, this.up); }
     this.went = 0; this.falling = false; this.tilt = 0; this.B = this.base(0); this.track.position.y = -this.B;
     this.players = Array.from({ length: players }, (_, i) => {
       const home = (i - (players - 1) / 2) * (players > 3 ? 4 : 4.4), fig = new Flyer(i);
@@ -90,7 +93,9 @@ export class Trip {
     this.placeCamera(0, true); this.spawn();
   }
 
+  lift(D) { return this.up && D < this.lip ? this.up : 0; }        // how high the ground itself has been lifted
   base(D) {        // how high above the street the way is
+    if (this.up) return D <= this.lip ? this.up : D >= this.path.to ? this.path.rest * (1 - smooth(this.path.to, this.path.to + 50, D)) : 0;
     if (!this.roofs) return 0; if (D <= this.roofLeg.to) return roofTop(this.roofs, D);
     return this.path && D >= this.path.to ? this.path.rest * (1 - smooth(this.path.to, this.path.to + 50, D)) : 0;
   }
@@ -122,6 +127,7 @@ export class Trip {
   }
   burn(D) { let k = 0; for (const l of this.legs) if (l.burn) k = Math.max(k, smooth(l.from + l.len * l.burn - 20, l.from + l.len * l.burn + 20, D)); return k; }      // 1 where the ground is old black lava
   height(x, D) {
+    if (this.country.relief) return RELIEF[this.country.relief](this, x, D);
     const { a, b, k } = this.blend(D), hills = mix(a.hills, b.hills, k), far = smooth(13, 46, Math.abs(x)), dry = this.dry(D);
     const bumpy = noise(x * 0.055 + 9, D * 0.045) * hills + noise(x * 0.16, D * 0.14 + 40) * hills * 0.3;
     // `open` legs have the sea on one side (1: the right) or both (2). `flat` legs are streets.
@@ -150,7 +156,7 @@ export class Trip {
   }
   fillChunk(c, n) {
     c.at = n; const mid = (n + 0.5) * CHUNK, W = ACROSS + 3, rows = ALONG + 3, high = (this.high ??= new Float32Array(W * rows)), { position: pos, normal: nor, color: col, surf } = c.m.geometry.attributes;
-    c.m.position.z = -mid;
+    c.m.position.set(0, this.lift(mid), -mid);
     const X = (i) => spread((i / ACROSS) * 2 - 1), Z = (j) => (j / ALONG - 0.5) * CHUNK;
     for (let j = -1; j <= ALONG + 1; j++) for (let i = -1; i <= ACROSS + 1; i++) high[(j + 1) * W + i + 1] = this.height(X(i), mid - Z(j));
     const near = this.list.filter((e) => /prop|pillar|hurdle/.test(e.kind) && Math.abs(e.D - mid) < CHUNK / 2 + 8);        // these darken the ground around them
@@ -196,12 +202,13 @@ export class Trip {
     for (const g of [c.grass, c.stones]) { g.visible = g.count > 0; g.instanceMatrix.needsUpdate = true; if (g.instanceColor) g.instanceColor.needsUpdate = true; }
   }
   makeWater() {
-    this.water = new Water(this.country, this.scene.fog, WIDE); this.scene.add(this.water.mesh); shared.uDeep.value.set(this.country.water);
+    this.water = new Water(this.country, this.scene.fog, WIDE); this.scene.add(this.water.mesh); shared.uDeep.value.set(this.country.water); shared.uLap.value = this.country.fresh ? 0.1 : 1;
     shared.uRock.value.set(this.country.peaks).lerp(new THREE.Color(this.country.legs[0].colors[1]), 0.35);        // bare rock takes after the far mountains
   }
   moveWater() {
     let wet = false; for (let D = this.d - 14; D < this.d + 170 && !wet; D += 8) wet = this.dry(D) < 0.98 || !!this.blend(D).a.open;
     this.water.mesh.visible = wet && this.wet < 0.4; this.water.uniforms.uD.value = this.d; this.air();
+    if (this.up && this.path) { const below = this.falling || this.d > this.lip - 30; this.water.mesh.position.y = WATER + (below ? -this.B : 0); this.water.uniforms.uSpan.value.set(below ? this.lip + 3 : -1e4, below ? 1e6 : this.lip); }        // two rivers: the one above the falls, and the one below
   }
   // What the shared materials need to know about this trip: its clock, how far it has gone, how dark the cloud shadows are and how high the sea comes.
   // Cloud shadows drift over everything, except down under the sea where the light is already dancing.
@@ -427,7 +434,17 @@ export class Trip {
     for (let D = 20; D < this.total + 150; D += 17) if (!this.path || D < this.path.from - 5 || D > this.path.to + 20) add(D, 'cloud', { x: (r() - 0.5) * 150, y: 23 + r() * 16 + this.base(D), size: 1 + r() * 1.4, v: Math.floor(r() * 3) });
     for (const a of this.country.animals) { const l = this.legs[a.leg]; add(l.from + l.len * a.at, 'animal', { ...a, animal: a.kind, kind: 'animal', y: a.y ?? (this.roofLeg?.i === a.leg ? this.base(l.from + l.len * a.at) : null), stands: a.y === undefined }); }
     add(this.total + 10, 'chest', {});
+    if (this.up) this.settle(n, r, add);
     list.sort((a, b) => a.D - b.D); this.cues.sort((a, b) => a.D - b.D);
+  }
+  // A country with `high` legs: everything on them is lifted along with the ground, and there are coins all the way down the falls.
+  settle(n, r, add) {
+    amazonLife(this, add, r); this.diveCoins(n, add); this.list.splice(0, Infinity, ...this.list.filter((e) => e.kind !== 'cloud' || !/forest/.test(this.legs.find((l) => e.D < l.to)?.scenes?.[0].name)));
+    for (const e of this.list) {
+      if (e.kind === 'scene') Object.assign(e, { land: (x, D) => this.height(x, D), lip: this.lip, high: this.up });
+      if (e.s !== undefined || e.name === 'falls') continue; if (e.kind === 'cloud') { e.y += 12; continue; }
+      if (e.kind === 'animal' && e.y === null) e.y = Math.max(this.height(e.x, e.D), WATER); e.y = (e.y ?? 0) + this.lift(e.D);
+    }
   }
   // The roofs, with a jump between each, something to dodge on most of them, and coins all the way down the skyscraper.
   planRoofs(n, r, add, coins, cue) {
@@ -446,7 +463,10 @@ export class Trip {
       if (turn === 'pipe') { add(mid, 'hurdle', { x: 0, w: 16, y: b.top, style: 'pipe' }); line(mid - 4, 3, 4, (u) => [0, 1.5 + Math.sin(u * Math.PI) * 2]); }
       if (turn === 'crane') { cue(mid - 26 * this.pace, 'tilt', 'Dodge the crane!'); add(mid, 'crane', { high: b.top, side, phase: r() * 6, v: i }); add(mid + 7, 'gem', { x: -side * 3, y: b.top + 1.6 }); }
     });
-    if (path) for (let s = 13, i = 0; s < path.length - 6; s += 5.2, i++) for (let q = 0; q < n; q++) add(path.at(s).D, 'coin', { s, x: clamp((q - (n - 1) / 2) * Math.min(4.6, 13.6 / Math.max(1, n - 1)) + Math.sin(i * 0.45) * (n > 2 ? 1 : 2.4), -8.4, 8.4), y: 4.4, owner: q });
+    this.diveCoins(n, add);
+  }
+  diveCoins(n, add) {
+    const path = this.path; if (path) for (let s = 13, i = 0; s < path.length - 6; s += 5.2, i++) for (let q = 0; q < n; q++) add(path.at(s).D, 'coin', { s, x: clamp((q - (n - 1) / 2) * Math.min(4.6, 13.6 / Math.max(1, n - 1)) + Math.sin(i * 0.45) * (n > 2 ? 1 : 2.4), -8.4, 8.4), y: 4.4, owner: q });
   }
   build(e) {
     const cache = (this.cache ??= new Map()), keep = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key).clone(); };
@@ -455,6 +475,8 @@ export class Trip {
     if (e.kind === 'gem') return keep('gem', gemModel);
     if (e.kind === 'scene') return PLACES[e.name](e);
     if (e.kind === 'crane') return PLACES.crane(e);
+    if (e.kind === 'wild') { const m = wild(e); if (e.s === undefined) m.rotation.y = e.turn ?? 0; m.scale.setScalar((e.size ?? 1) * m.scale.x); return m; }
+    if (this.up) { const m = amazonThing(e, this.rnd); if (m) return m; }
     if (e.kind === 'drift' && WHOLE.has(e.name)) { const m = keep(e.name, () => PROPS[e.name](r)); m.scale.set(e.turn > 0 ? e.size : -e.size, e.size, e.size); m.visible = false; return m; }
     if (/prop|landmark/.test(e.kind) && WHOLE.has(e.name)) { const m = keep(e.name, () => PROPS[e.name](r)); m.rotation.y = e.turn ?? 0; m.scale.setScalar(e.size ?? 1); return m; }
     if (e.kind === 'prop') { const m = keep(e.name + e.v, () => bake(PROPS[e.name](r), MADE_OF[e.name])); m.rotation.y = e.turn; m.scale.setScalar(e.size); return m; }
@@ -478,7 +500,7 @@ export class Trip {
     }
   }
   spawn() {
-    while (this.next < this.list.length && this.list[this.next].D < this.d + (this.country.horizon ? 262 : 215)) {
+    while (this.next < this.list.length && this.list[this.next].D < this.d + (this.country.horizon || this.up ? 262 : 215)) {
       const e = this.list[this.next++]; if (plain.on && (e.kind === 'cloud' || e.kind === 'prop') && this.next % 5 < 2) continue;        // a little less scenery on older computers
       const o = e.made ?? this.build(e);
       if (!o) continue;
@@ -541,6 +563,7 @@ export class Trip {
     if (this.mode === 'fly') { this.cam = null; this.players.forEach((p) => { p.y = Math.max(p.y, 3); p.lift = 0.5; }); this.launch(); }
     if (this.mode === 'run') this.players.forEach((p) => { if (p.y > 3) { p.y = 1.55; p.vy = 0; this.cam = null; } });
   }
+  overEdge() { if (!this.legs[this.leg].plunge || !this.path) return; this.falling = true; this.went = 0; this.emit('hint', { kind: 'duck', words: 'Dive!', now: true }); }
   hint(kind, words, once) { if (once) { if (this.hints.has(once)) return; this.hints.add(once); } this.emit('hint', { kind, words }); }
 
   // controls: one object per player, from the camera or the keyboard.
@@ -561,7 +584,7 @@ export class Trip {
     } else if (this.state === 'cliff') {
       this.hint('jump', this.legs[this.leg + 1].plunge ? 'Jump off!' : 'Jump to fly!', 'cliff');
       if (did.some((q) => q.jump || q.flap) || this.stateT > 9) {
-        this.leg++; this.go('play'); this.emit('leg', this.leg); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 10; p.air = 0; }); if (this.legs[this.leg].plunge && this.path) { this.falling = true; this.went = 0; this.emit('hint', { kind: 'duck', words: 'Dive!', now: true }); } this.launch();
+        this.leg++; this.go('play'); this.emit('leg', this.leg); this.emit('takeoff'); this.players.forEach((p) => { p.vy = 10; p.air = 0; }); this.overEdge(); this.launch();
       }
     } else if (this.state === 'dive') {
       // Up, over, and head first into the water. Behind the splash, the world changes to the one below.
@@ -586,7 +609,7 @@ export class Trip {
       if (this.state === 'play' && this.d >= leg.to - 0.5) {
         if (this.leg === this.legs.length - 1) { this.go('done'); this.emit('arrive'); }
         else if (this.mode === 'swim') { this.go('surface'); this.emit('plunge'); this.emit('splash'); }
-        else if (fly && this.legs[this.leg + 1].type === 'fly') { this.leg++; this.emit('leg', this.leg); }        // from one flight into the next without stopping
+        else if (fly && this.legs[this.leg + 1].type === 'fly') { this.leg++; this.emit('leg', this.leg); if (this.legs[this.leg].plunge) { this.overEdge(); this.launch(); } }        // from one flight into the next without stopping
         else if (this.legs[this.leg + 1].type !== 'fly') this.nextLeg();
         else this.go('cliff');
       }
@@ -703,7 +726,7 @@ export class Trip {
     for (let n = this.live.length - 1; n >= 0; n--) {
       if (this.live[n].kind !== 'drift') this.live[n].o.visible = this.live[n].deep ? this.wet > 0.5 : this.live[n].kind !== 'scene' || this.wet < 0.5;       // the reef stays out of sight until you are under
       const e = this.live[n], z = e.s === undefined ? this.d - e.D : this.went - e.s, o = e.o;
-      if (z > (/coin|gem/.test(e.kind) ? 5 : e.kind === 'crane' ? 34 : e.kind === 'scene' ? 44 + (e.ahead ?? 0) + (e.wide ?? 0) * 0.6 : e.kind === 'landmark' ? 30 : Math.max(16, this.eye.z + 3)) || e.gone) { this.track.remove(o); this.live.splice(n, 1); if (/pillar|arch|hurdle|animal|landmark/.test(e.kind)) o.traverse((q) => q.geometry?.dispose()); continue; }
+      if (z > (/coin|gem/.test(e.kind) ? 5 : e.kind === 'crane' ? 34 : e.kind === 'scene' ? 44 + (e.ahead ?? 0) + (e.wide ?? 0) * 0.6 : e.kind === 'landmark' ? 30 : Math.max(16, this.eye.z + 3)) || e.gone) { this.track.remove(o); o.userData.drop?.(); if (e.name === 'cliffs') o.traverse((m) => m.geometry?.dispose()); this.live.splice(n, 1); if (/pillar|arch|hurdle|animal|landmark/.test(e.kind)) o.traverse((q) => q.geometry?.dispose()); continue; }
       if (e.kind === 'coin' || e.kind === 'gem') {
         o.rotation.y = this.t * 3 + e.D * 0.25;
         if (z < -17 || z > step + 3) continue;
@@ -720,7 +743,10 @@ export class Trip {
           this.burst(o.position.x, oy, -best.ahead, gem ? ['#ff4fa0', '#ffffff', '#ffc62e'] : ['#ffd84a', '#ffffff'], gem ? 18 : 5, gem ? 7 : 4);
           this.emit(gem ? 'gem' : 'coin', best);
         }
+      } else if (e.kind === 'wild') {
+        o.userData.move?.(this.t, e, this, dt);
       } else if (e.kind === 'pillar' || e.kind === 'arch') {
+        o.userData.move?.(this.t);
         if (z < -6 || z > 5) continue;
         if (e.kind === 'arch' && !e.slowed && z > -0.4 - this.v * 0.15) { e.slowed = true; if (this.players.some((p) => p.y < e.h - 0.5)) this.slowmo(0.55, 0.32, 7); }      // flying under: slow... then snap!
         for (const p of this.players) {
@@ -827,7 +853,7 @@ export class Trip {
     g.kick += wide > g.kick ? Math.min((wide - g.kick) * ease(0.07), (snap ? 99 : dt) * 25 * clamp(zip, 0.7, 1.4)) : (wide - g.kick) * ease(0.45);        // wide in about a quarter of a second, never in one jump
     const fov = 58 - 9 * this.pull + g.kick * (1 - this.pull); if (Math.abs(fov - this.camera.fov) > 0.02) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.cam ??= want.slice(); want.forEach((w, i) => { this.cam[i] += (w - this.cam[i]) * (i === 1 ? ease(0.35 + 0.07 * soft - 0.08 * g.low) : i < 2 ? ease(0.35 + 0.07 * soft) : i > 2 ? ease(0.35 - 0.05 * soft) : k); });      // where it stands trails where it looks
-    const [x, y, z0, lx, ly, lz] = this.cam, z = z0 + g.lag, floor = this.falling ? -99 : Math.max(this.height(x, this.d - z), WATER + 0.25) - this.B + 1.05;        // never under the ground or the sea
+    const [x, y, z0, lx, ly, lz] = this.cam, z = z0 + g.lag, floor = this.falling ? -99 : Math.max(this.height(x, this.d - z), WATER + 0.25) + this.lift(this.d - z) - this.B + 1.05;        // never under the ground or the sea
     // Under an arch, or over it: the camera keeps to the travellers' side of the stone, and well clear of it. If some went over and
     // some under, it stays on the side it is already on. Which side is settled once, as the travellers pass the arch; the camera has
     // moved over by the time the stone reaches it, and eases back after.

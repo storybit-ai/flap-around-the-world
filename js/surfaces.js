@@ -63,8 +63,8 @@ function makeCells(n = 7) {
 }
 export const cells = makeCells();
 export const WATER = -0.7;
-// uTravel: how far the trip has gone. uAir: how dark the cloud shadows are, and how high the sea comes (far below everything when there is none).
-export const shared = { uGrain: { value: grain }, uCells: { value: cells }, uTime: { value: 0 }, uDeep: { value: new THREE.Color('#1fbfc6') }, uRock: { value: new THREE.Color('#8a8a92') }, uTravel: { value: 0 }, uAir: { value: new THREE.Vector2(0, -1000) } };
+// uTravel: how far the trip has gone. uLap: how much white foam washes the shore (the sea has it, a river does not). uAir: how dark the cloud shadows are, and how high the sea comes (far below everything when there is none).
+export const shared = { uGrain: { value: grain }, uCells: { value: cells }, uTime: { value: 0 }, uDeep: { value: new THREE.Color('#1fbfc6') }, uRock: { value: new THREE.Color('#8a8a92') }, uTravel: { value: 0 }, uLap: { value: 1 }, uAir: { value: new THREE.Vector2(0, -1000) } };
 // Shadows of clouds, drifting over the land and the sea. `at` is a place on the map: across, and how far along the trip.
 export const cloudShade = `
   float cloudShade(vec2 at) { vec2 p = at * .0045 + uTime * vec2(.011, .0055); return smoothstep(.5, .68, texture2D(uGrain, p).r * .68 + texture2D(uGrain, p * 2.3 + .31).g * .32); }`;
@@ -101,7 +101,7 @@ export function surface({ ground = false, rim = 0, rides = false } = {}) {
         out4 = modelMatrix * out4; vOver = vec3(out4.x, uTravel - out4.z, out4.y);          // where on the map, and how high`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uGrain, uCells; uniform float uTime, uTravel; uniform vec3 uDeep, uRock; uniform vec2 uAir; uniform mat3 normalMatrix;
+        uniform sampler2D uGrain, uCells; uniform float uTime, uTravel, uLap; uniform vec3 uDeep, uRock; uniform vec2 uAir; uniform mat3 normalMatrix;
         varying vec4 vSurf; varying vec3 vAt, vFacing, vOver; vec3 slope; float wet, sparkle; ${cloudShade}
         // One look at the grain from three sides: how high it stands, and (in 'tilt') which way it slopes.
         vec4 wrap(vec3 p, vec3 w, out vec3 tilt) {
@@ -142,7 +142,7 @@ export function surface({ ground = false, rim = 0, rides = false } = {}) {
             diffuseColor.rgb = mix(diffuseColor.rgb, uDeep * .75, 1. - exp(-under * .62)) + uDeep * max(0., net) * .35 * exp(-under * .5);
           }
           float lap = under + sin(uTime * 1.1 + macro * 36.) * .12;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), smoothstep(-.12, .06, lap) * (1. - smoothstep(.12, .55, lap)) * smoothstep(.35, .6, fine.r + .12) * .85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), smoothstep(-.12, .06, lap) * (1. - smoothstep(.12, .55, lap)) * smoothstep(.35, .6, fine.r + .12) * .85 * uLap);
           #ifndef PLAIN
           // What the land is made of. The last number of 'surf' says: above zero is loose sand, below zero is dried mud.
           float dry = 1. - smoothstep(-.5, .1, under), sandy = max(0., vSurf.w) * max(dry, smoothstep(1.5, 4., under) * .85), cracked = max(0., -vSurf.w) * dry;        // the sea floor ripples too, but not where waves wash the beach

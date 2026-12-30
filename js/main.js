@@ -190,7 +190,7 @@ async function rollCall() {
 function stopCall() { callAt++; call?.done(null); camera.watch(false); }
 
 // --- picking a place --------------------------------------------------------
-const stampArt = (key) => { const c = COUNTRIES[key]; return `<svg viewBox="0 0 200 200" style="--r:${{ australia: -9, antarctica: 7, chile: -5, northpole: 6, newyork: -6, egypt: 8, hawaii: -8 }[key] ?? 0}deg"><defs><path id="arc-${key}" d="M100 100 m-57 0 a57 57 0 1 1 114 0"/></defs><circle cx="100" cy="100" r="94" fill="#fff" stroke="${c.accent}" stroke-width="8"/><circle cx="100" cy="100" r="82" fill="none" stroke="${c.accent}" stroke-width="3" stroke-dasharray="7 6"/><image href="${pics[c.badge]}" x="48" y="62" width="104" height="104"/><text fill="${c.accent}" font-size="25" font-weight="900" text-anchor="middle"><textPath href="#arc-${key}" startOffset="50%">${c.name}</textPath></text></svg>`; };
+const stampArt = (key) => { const c = COUNTRIES[key]; return `<svg viewBox="0 0 200 200" style="--r:${{ australia: -9, antarctica: 7, chile: -5, northpole: 6, newyork: -6, egypt: 8, hawaii: -8, amazon: 7 }[key] ?? 0}deg"><defs><path id="arc-${key}" d="M100 100 m-57 0 a57 57 0 1 1 114 0"/></defs><circle cx="100" cy="100" r="94" fill="#fff" stroke="${c.accent}" stroke-width="8"/><circle cx="100" cy="100" r="82" fill="none" stroke="${c.accent}" stroke-width="3" stroke-dasharray="7 6"/><image href="${pics[c.badge]}" x="48" y="62" width="104" height="104"/><text fill="${c.accent}" font-size="25" font-weight="900" text-anchor="middle"><textPath href="#arc-${key}" startOffset="50%">${c.name}</textPath></text></svg>`; };
 function toTravel() {
   document.body.classList.remove('games'); solo?.dispose(); solo = null; trip?.dispose(); trip = null; view = globe; hush(); stopTune(); show('travel');
   $('.tags').innerHTML = Object.entries(COUNTRIES).map(([k, c]) => `<button type="button" class="tag" data-pick data-go="${k}"><span><img src="${pics[c.badge]}" alt="">${c.name}</span>${passport[k] ? `<div class="done">${stampArt(k)}</div>` : ''}</button>`).join('')
@@ -316,7 +316,7 @@ function simWants(i) {        // pretend players do whatever is being asked
   if (trip.mode === 'run' || trip.mode === 'surf') return trip.jumpSoon(trip.players[i]) ? 'jump' : 'dance';
   const p = trip.players[i], goal = trip.live.filter((e) => /coin|gem/.test(e.kind) && !e.gone && !(e.owner >= 0 && e.owner !== i) && trip.d - e.D < -3 && trip.d - e.D > -45).sort((a, b) => Math.hypot((a.D - trip.d) * 0.5, a.x - p.x) - Math.hypot((b.D - trip.d) * 0.5, b.x - p.x))[0];
   if (!goal) return 'out'; const dx = goal.x - p.x - p.vx * 0.2, { floor, stand } = trip.air();
-  return { crouch: crouchFor(goal.y, floor, stand), turn: dx > 1.1 ? 'right' : dx < -1.1 ? 'left' : null };
+  return { crouch: crouchFor(goal.y - (goal.s === undefined ? trip.B : 0), floor, stand), turn: dx > 1.1 ? 'right' : dx < -1.1 ? 'left' : null };
 }
 // Which answer an arm is held out toward. Only left and right count: arm out to the left is the left one, up is the middle.
 function reach(c, tiles) {

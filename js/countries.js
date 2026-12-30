@@ -9,6 +9,8 @@
 // (see places.js), and `horizon` is a photograph for the far distance. After a 'swim' leg is reached, everyone dives in by themselves.
 // `sights` are one-off giants like volcanoes (`at` along the leg, `x` to the side). `burn` is where a leg turns to black lava rock.
 // A 'run' leg with `roofs` goes from building to building that many meters up, and a 'fly' leg after it with `plunge` dives down the last one.
+// Legs that are `high` that many meters up have the ground lifted under them; a 'fly' leg after them with `plunge` goes over the edge of a waterfall.
+// `fresh` is for rivers instead of the sea, and `relief` is a shape of land of its own (see amazon.js).
 // `landmarks` are big one-off sights. Animals: `leg` is which part of the trip (the first is 0), `at` is how far through it (0 to 1).
 // `grass` is [root color, tip color, how much, how tall]. `mood` is the color grading: tints for shadows and
 // highlights, how strong the colors are, and how much contrast. `caps` puts snow on the far mountains.
@@ -142,6 +144,28 @@ export const COUNTRIES = {
       { kind: 'turtle', name: 'Sea turtle', leg: 2, at: 0.45, x: 6, y: 5, beside: true, fact: 'In Hawaii, a green sea turtle is called a honu!' },
       { kind: 'gecko', name: 'Gecko', leg: 3, at: 0.5, x: 6.5, fact: 'Geckos have sticky toes, so they can walk on the ceiling!' },
       { kind: 'nene', name: 'Nene goose', leg: 4, at: 0.28, x: 4.5, y: 7.5, beside: true, fact: 'The nene is a goose that lives only in Hawaii!' },
+    ],
+  },
+  amazon: {
+    name: 'Amazon', badge: 'macaw', hello: 'Welcome to the Amazon rainforest!', lat: -4, lon: -62, accent: '#1f8a4c', relief: 'amazon', fresh: true, clouds: 0.3, ridge: 23,
+    sky: { top: '#3f9fd8', low: '#e6f0c6', sun: '#fff0b8' }, water: '#6d7a35', peaks: '#5f9468', sand: '#8a6f49', mood: { shade: [0.96, 1.03, 0.98], shine: [1.04, 1.01, 0.92], color: 1.12, contrast: 0.42 },
+    tune: { bpm: 116, root: 57, scale: [0, 2, 3, 7, 9] }, hurdle: 'mosslog',
+    legs: [
+      // Everything up to the falls is 90 meters up. First between the giant trees, under a roof of leaves...
+      { type: 'fly', len: 440, ground: 'land', high: 90, pillar: 'trunk', colors: ['#7d5f3a', '#4a7a36', '#5f7a3a'], hills: 5, grass: ['#2f6f2c', '#9ccf5a', 1, 1.1], scenes: [{ name: 'forest', from: -0.1 }] },
+      // ...then down a path on foot...
+      { type: 'run', len: 240, ground: 'land', high: 90, pillar: 'trunk', colors: ['#8a6a42', '#4a7a36', '#5f7a3a'], hills: 5, grass: ['#2f6f2c', '#9ccf5a', 1, 1.1], scenes: [{ name: 'forest' }] },
+      // ...and out over the winding river, which runs to the edge of a waterfall.
+      { type: 'fly', len: 520, ground: 'sea', high: 90, pillar: 'trunk', colors: ['#8a6f49', '#4a7a36', '#5f7a3a'], hills: 5, grass: ['#2f6f2c', '#9ccf5a', 1, 1.2], scenes: [{ name: 'banks' }] },
+      // Over the edge, down the face of the falls, and on down the river below.
+      { type: 'fly', len: 480, ground: 'sea', plunge: true, pillar: 'mossy', colors: ['#8a6f49', '#4a7a36', '#5f7a3a'], hills: 5, grass: ['#2f6f2c', '#9ccf5a', 1, 1.2], sights: [{ name: 'falls', at: 0, wide: 70 }], scenes: [{ name: 'banks', from: 0.03, to: 1.3 }, { name: 'cliffs', left: 44, right: 44, pour: 1, from: 0.03, to: 1.3 }] },
+    ],
+    animals: [
+      { kind: 'boa', name: 'Emerald tree boa', leg: 0, at: 0.34, x: -11.4, y: 6.4, fact: 'Baby emerald tree boas are born red or orange. They turn green as they grow!' },
+      { kind: 'sloth', name: 'Sloth', leg: 0, at: 0.76, x: 11.4, y: 7, fact: 'Sloths are so slow that tiny green plants grow in their fur!' },
+      { kind: 'monkey', name: 'Spider monkey', leg: 1, at: 0.5, x: -9.2, y: 4, fact: "A spider monkey's tail is like an extra hand. It can hang from a tree by its tail!" },
+      { kind: 'riverdolphin', name: 'River dolphin', leg: 2, at: 0.45, x: -8, beside: true, fact: 'Dolphins live in the Amazon River too, and some of them are pink!' },
+      { kind: 'macaw', name: 'Scarlet macaw', leg: 3, at: 0.45, x: 4.5, y: 7.5, beside: true, fact: 'Macaws stay with the same partner for years, and fly side by side!' },
     ],
   },
 };
