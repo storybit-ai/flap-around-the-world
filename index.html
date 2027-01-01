@@ -17,13 +17,14 @@
 
 <!-- Grown-up setup -->
 <section id="setup" class="screen">
-  <div class="brand"><h1>Flap<br>Around<br>the World</h1><p>Your arms are the wings.</p></div>
+  <div class="brand"><h1>Flap <br>Around <br>the World</h1><p>Your arms are the wings.</p></div>
   <form class="card" onsubmit="return false">
     <div class="view"><video id="video" playsinline muted hidden></video><canvas id="preview" width="960" height="540"></canvas>
       <button type="button" id="camOn" class="big">Turn on camera</button><p id="camMsg" role="status"></p></div>
     <label class="line" id="camRow" hidden><span>Camera</span><select id="camPick"></select></label>
     <fieldset class="line"><legend>Camera is</legend><div class="seg" data-set="spot"><button type="button" data-v="front">By the wall, facing you</button><button type="button" data-v="behind">Behind you</button></div></fieldset>
     <fieldset class="line"><legend>Players</legend><div class="seg" data-set="players"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></fieldset>
+    <div class="line"><span>Friend</span><button type="button" id="palsHere" class="wide">Play with a friend</button></div>
     <fieldset class="line"><legend>Speed</legend><div class="seg" data-set="pace"><button type="button" data-v="0.72">Gentle</button><button type="button" data-v="1">Regular</button><button type="button" data-v="1.35">Zoomy</button></div></fieldset>
     <fieldset class="line"><legend>View</legend><div class="seg" data-set="moves"><button type="button" data-v="0">Steady</button><button type="button" data-v="1">Swoopy</button><button type="button" data-v="1.4">Extra swoopy</button></div></fieldset>
     <fieldset class="line"><legend>Picture</legend><div class="seg" data-set="picture"><button type="button" data-v="auto">Automatic</button><button type="button" data-v="fast">Fast</button><button type="button" data-v="pretty">Pretty</button></div></fieldset>
@@ -39,7 +40,7 @@
 <section id="who" class="screen"><h2>Who is playing?</h2><div class="people"></div><button type="button" class="big" data-pick id="same" hidden></button></section>
 
 <!-- Pick a country -->
-<section id="travel" class="screen"><h2>Where should we fly?</h2><div class="tags"></div></section>
+<section id="travel" class="screen"><h2>Where should we fly?</h2><div class="tags"></div><button type="button" id="pals" aria-label="Play with a friend"><svg viewBox="0 0 40 32"><circle cx="13" cy="10" r="6"/><path d="M3 28c0-12 20-12 20 0Z"/><circle cx="28" cy="11" r="5"/><path d="M27 19c6-1 10 3 10 9H27"/></svg><b></b></button></section>
 
 <div id="splash"></div>
 
@@ -60,13 +61,35 @@
 <!-- Rainbow Race: js/race.js fills this in -->
 <section id="race" class="screen"></section>
 
-<section id="stamp" class="screen"><div class="passport"><div class="page"></div></div><h2></h2><div class="tally"></div><button type="button" class="big" data-pick id="again">Fly somewhere new</button></section>
+<section id="stamp" class="screen"><div class="passport"><div class="page"></div></div><h2></h2><p class="champ" hidden></p><div class="tally"></div><button type="button" class="big" data-pick id="again">Fly somewhere new</button></section>
 
 <!-- Calling a name, and watching for a raised hand -->
 <div id="call" hidden><h2></h2><div class="lens"><canvas width="1280" height="720"></canvas><div class="tick"><svg viewBox="0 0 100 100"><path d="M22 54 43 74 80 30"/></svg></div></div><p></p><div class="roll"></div></div>
 
 <div id="wait" hidden><div class="disc"></div><strong></strong></div>
 <div id="hands"></div>
+
+<!-- A friend in another house: their picture, in the corner -->
+<aside id="pal" aria-label="Your friend">
+  <div class="pane" hidden><video playsinline muted autoplay></video><div class="face"></div><span class="mute" title="Their microphone is off"><svg viewBox="0 0 32 32"><rect x="12" y="4" width="8" height="15" rx="4"/><path d="M7 15a9 9 0 0 0 18 0M16 24v4"/><path class="off" d="M5 5 27 27"/></svg></span><b class="who"></b>
+    <div class="knobs"><button type="button" data-do="mic" aria-label="My microphone"><svg viewBox="0 0 32 32"><rect x="12" y="4" width="8" height="15" rx="4"/><path d="M7 15a9 9 0 0 0 18 0M16 24v4"/><path class="off" d="M5 5 27 27"/></svg></button><button type="button" data-do="cam" aria-label="My camera"><svg viewBox="0 0 32 32"><rect x="4" y="9" width="16" height="14" rx="3"/><path d="M20 15 28 10V22L20 17"/><path class="off" d="M5 5 27 27"/></svg></button><button type="button" data-do="bye" aria-label="Hang up"><svg viewBox="0 0 32 32"><path d="M4 19c0-9 24-9 24 0v3l-7-1v-4c-3-1.200-7-1.200-10 0v4l-7 1Z"/></svg></button></div></div>
+  <strong class="words"></strong><button type="button" class="big skip" hidden>Play without waiting</button>
+  <p class="news" role="status" hidden></p><audio autoplay></audio>
+</aside>
+
+<!-- Inviting a friend, or joining one. For a grown-up, or anyone who can read: pointing hands cannot press these. -->
+<div id="meet" class="sheet" role="dialog" aria-label="Play with a friend" hidden><div>
+  <button type="button" class="shut" aria-label="Close">×</button>
+  <section data-at="start"><h2>Play with a friend</h2><p>Fly together from two houses. You will see and hear each other.</p><button type="button" class="big" id="invite">Invite a friend</button><button type="button" class="big other" id="haveCode">I have a code</button></section>
+  <section data-at="room"><h2>Invite a friend</h2><p>Send the link, or tell your friend the code. They type it in at <b id="site"></b></p><output class="code"></output><div class="pair"><button type="button" class="big" id="copyLink">Copy the link</button><button type="button" class="big" id="sendLink">Send it</button></div><input id="address" aria-label="Link" readonly hidden>
+    <label class="line" id="nameHere"><span>Your name</span><input id="nickHere" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"></label><p id="roomState" role="status"></p><p class="noMic" role="status" hidden></p><p class="fine">You can close this and play. We will tell you when your friend is at the door.</p><button type="button" class="link" id="closeRoom">Close the room</button></section>
+  <section data-at="join"><h2>Join a friend</h2><label class="line"><span>Code</span><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CDF 234"></label><label class="line"><span>Your name</span><input id="nick" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+    <fieldset class="line"><legend>Players here</legend><div class="seg" data-set="players"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div></fieldset><p id="joinOops" role="alert"></p><button type="button" class="big" id="join">Join</button><p class="fine">The game will ask for your camera and microphone. Only your friend sees and hears you, and only after they let you in.</p></section>
+  <section data-at="wait"><h2>Almost there</h2><p id="waitState" role="status"></p><div class="spin"></div><button type="button" class="link" id="stopAsking">Stop</button></section>
+  <section data-at="here"><h2>Playing with <span id="hereName"></span></h2><p>Touch their picture for the microphone, the camera, and to hang up.</p><button type="button" class="big" id="backToGame">Back to the game</button></section>
+  <section data-at="oops"><h2></h2><p></p><button type="button" class="big" id="again2">Try again</button><button type="button" class="link" id="useKeys" hidden>Play with the keyboard</button></section>
+</div></div>
+<div id="door" class="sheet" role="alertdialog" aria-label="Somebody wants to play" hidden><div><h2><b></b> wants to play!</h2><p>Let them in? You will see and hear each other. Only let in somebody you know.</p><button type="button" class="big" id="letIn">Let them in</button><button type="button" class="link" id="sendAway">Not now</button></div></div>
 <button type="button" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 32 32"><path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/></svg></button>
 <div id="fullHelp" role="dialog" aria-label="How to get full screen" hidden><div><h2>Full screen on iPhone</h2><ol><li>Tap the <b>Share</b> button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open <b>Flap</b> from your home screen.</li></ol><p>It opens with no bars around it.</p><button type="button" class="big">OK</button></div></div>
 <script type="module" src="js/main.js"></script>

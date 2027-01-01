@@ -5,8 +5,9 @@ import { say, speaking, sfx, playTune, stopTune } from './sound.js';
 import { PLAYER_COLORS } from './models.js';
 import { SAY, MOVES, MOVES_ES, COLORS, MIXES, NUMBERS, NUMBERS_EN, SHAPES, ANIMAL_WORDS, ask } from './words.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let luck = Math.random;        // where the questions get their chance from. Two houses playing together use the same, so they get the same questions
+const pick = (a) => a[Math.floor(luck() * a.length)];
+export const shuffle = (a, r = luck) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const KINDS = {
@@ -18,26 +19,28 @@ const RIGHT = 5, FIRST = 3, COUNT = 4;       // coins for a right answer, extra 
 
 export class Puzzles {
   constructor(root, pics) { this.root = root; this.pics = pics; this.live = 0; this.copyState = null; this.vote = null; this.frame = null; this.recent = []; this.award = () => {}; this.players = 1; }
-  stop() { this.live++; this.root.hidden = true; this.vote = this.copyState = this.frame = null; }
+  stop() { this.live++; luck = Math.random; this.root.hidden = true; this.vote = this.copyState = this.frame = null; }
 
   // A game nobody has seen lately, of the kind asked for.
   deal(type) { const all = KINDS[type], fresh = all.filter((k) => !this.recent.includes(k)), k = pick(fresh.length ? fresh : all); this.recent = [...this.recent, k].slice(-9); return k; }
 
   // level goes up each time you come back to the same country. award(player, coins) is called for each prize.
-  async play(animals, level, { types = shuffle(['think', 'spanish', 'move']), award = () => {}, players = 1 } = {}) {
+  // For two houses: chance(i) gives the chance for question i, and after(i, last) is waited for when a question is done.
+  async play(animals, level, { types = shuffle(['think', 'spanish', 'move']), award = () => {}, players = 1, chance = null, after = null } = {}) {
     const run = ++this.live, on = () => run === this.live;
-    this.award = award; this.players = players; this.vote = this.copyState = this.frame = null;
+    if (chance) this.recent = []; this.award = award; this.players = players; this.vote = this.copyState = this.frame = null;
     this.root.hidden = false; $('.locks', this.root).innerHTML = '<i></i>'.repeat(types.length);
     for (let i = 0; i < types.length; i++) {
-      const kind = KINDS[types[i]] ? this.deal(types[i]) : types[i];
+      luck = chance?.(i) ?? Math.random; const kind = Object.hasOwn(KINDS, types[i]) ? this.deal(types[i]) : types[i];
       this.kind = kind; this.root.dataset.kind = kind;
       await this[kind](animals, level, on);
       if (!on()) return false;
       this.vote = this.copyState = this.frame = null;
       $('.locks', this.root).children[i].className = 'open'; sfx.yes(); say(pick(SAY.praise), { wait: true });
       await rest(this.lesson ? 3000 : 1900); this.lesson = false; if (!on()) return false;
+      if (after) { $('.ask', this.root).textContent = ''; $('.stage', this.root).innerHTML = $('.tiles', this.root).innerHTML = ''; await after(i, i === types.length - 1); if (!on()) return false; }
     }
-    this.root.hidden = true; return true;
+    luck = Math.random; this.root.hidden = true; return true;
   }
 
   show(words, stage = '', { lang = 'en', speak = words } = {}) { $('.ask', this.root).textContent = words; $('.stage', this.root).innerHTML = stage; $('.tiles', this.root).innerHTML = ''; this.asked = { speak, lang }; say(speak, { now: true, lang }); }
@@ -97,7 +100,7 @@ export class Puzzles {
 
   // --- thinking games -----------------------------------------------------------
   count(animals, level, on) {
-    const a = pick(animals), top = Math.min(10, 5 + level * 2), n = 2 + Math.floor(Math.random() * (top - 1));
+    const a = pick(animals), top = Math.min(10, 5 + level * 2), n = 2 + Math.floor(luck() * (top - 1));
     const near = shuffle([n - 2, n - 1, n + 1, n + 2].filter((q) => q > 0)).slice(0, 2);
     this.show(SAY.count, `<div class="herd" style="--n:${Math.min(5, n)}">${this.img(a.kind).repeat(n)}</div>`);
     return this.choose([n, ...near].sort((p, q) => p - q).map((v) => ({ id: v, html: `<b>${v}</b>` })), n, on);
@@ -109,7 +112,7 @@ export class Puzzles {
     return this.choose(shuffle([a, b, c]).map((k) => ({ id: k, html: this.img(k) })), unit[show % unit.length], on);
   }
   odd(animals, level, on) {
-    const [a, b] = shuffle(animals).map((q) => q.kind), spot = Math.floor(Math.random() * 4);
+    const [a, b] = shuffle(animals).map((q) => q.kind), spot = Math.floor(luck() * 4);
     this.show(SAY.odd); return this.choose([0, 1, 2, 3].map((i) => ({ id: i, html: this.img(i === spot ? b : a) })), spot, on);
   }
   shadow(animals, level, on) {
@@ -117,7 +120,7 @@ export class Puzzles {
     this.show(SAY.shadow, `<div class="shade">${this.img(k)}</div>`); return this.choose(three.map((q) => ({ id: q, html: this.img(q) })), k, on);
   }
   size(animals, level, on) {
-    const k = pick(animals).kind, big = Math.random() < 0.6, sizes = shuffle([0.42, 0.7, 1]);
+    const k = pick(animals).kind, big = luck() < 0.6, sizes = shuffle([0.42, 0.7, 1]);
     this.show(big ? SAY.biggest : SAY.smallest); return this.choose(sizes.map((s) => ({ id: s, html: this.img(k, `transform:scale(${s})`) })), big ? 1 : 0.42, on);
   }
   blob(c, cls = 'blob') { return `<span class="${cls}" style="background:${COLORS[c][0]}"></span>`; }
@@ -138,7 +141,7 @@ export class Puzzles {
     this.show(ask.letter(k), `<div class="solo">${this.img(k)}</div>`); return this.choose(shuffle([L, ...wrong]).map((q) => ({ id: q, html: `<b>${q}</b>` })), L, on);
   }
   async memory(animals, level, on) {
-    const all = shuffle(Object.keys(ANIMAL_WORDS)), here = all.slice(0, level > 1 ? 4 : 3), gone = Math.floor(Math.random() * here.length), row = (hide) => `<div class="row">${here.map((k, i) => (hide && i === gone ? '<span class="blank">?</span>' : this.img(k))).join('')}</div>`;
+    const all = shuffle(Object.keys(ANIMAL_WORDS)), here = all.slice(0, level > 1 ? 4 : 3), gone = Math.floor(luck() * here.length), row = (hide) => `<div class="row">${here.map((k, i) => (hide && i === gone ? '<span class="blank">?</span>' : this.img(k))).join('')}</div>`;
     this.show(SAY.memory, row(false)); await rest(4800); if (!on()) return;
     $('.stage', this.root).innerHTML = '<div class="row"><span class="curtain"></span></div>'; sfx.friend(); await rest(900); if (!on()) return;
     this.show(SAY.hiding, row(true)); return this.choose(shuffle([here[gone], all[5], all[6]]).map((k) => ({ id: k, html: this.img(k) })), here[gone], on);
@@ -206,7 +209,7 @@ export class Puzzles {
     const rounds = 3, stage = $('.stage', this.root), wag = [], last = [];
     this.show(SAY.freeze, `<div class="move">${figure('dance')}</div>`); await rest(3000);
     for (let q = 0; q < rounds && on(); q++) {
-      const long = 3.5 + Math.random() * 3; let t = 0;
+      const long = 3.5 + luck() * 3; let t = 0;
       $('.ask', this.root).textContent = SAY.dance; stage.innerHTML = `<div class="move">${figure('dance')}</div>`; this.root.classList.remove('frozen'); say(SAY.dance, { now: true }); playTune({ bpm: 138, root: 60, scale: [0, 2, 4, 7, 9] });
       await this.each(on, (dt) => (t += dt) > long); if (!on()) break;
       stopTune(); t = 0; wag.length = last.length = 0; $('.ask', this.root).textContent = SAY.stop; stage.innerHTML = `<div class="move">${figure('out')}</div>`; this.root.classList.add('frozen'); say(SAY.stop, { now: true });

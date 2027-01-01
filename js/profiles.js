@@ -14,7 +14,7 @@ const EVERYONE = [
 // At home, js/family.js can hold your own names instead (see the README). The public website never looks for it.
 const home = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname);
 export const PROFILES = (home && (await import('./family.js').catch(() => null))?.FAMILY) || EVERYONE;
-export const MAX_PLAYERS = 4;
+export const OWN_NAMES = PROFILES !== EVERYONE, MAX_PLAYERS = 4;
 
 // Everything that draws a player looks up PLAYER_COLORS[i], so changing seats changes every color at once.
 export function seat(ids) {

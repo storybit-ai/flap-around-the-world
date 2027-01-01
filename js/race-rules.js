@@ -73,14 +73,15 @@ export function speedOf(r, mid) {
 }
 // A ring lasts a little longer for whoever is farther back, so there is always a way past.
 export const burstFor = (place) => RULES.burst + (place - 1) * 0.28;
-// Moves everybody along. `slope` is the extra speed everyone gets, on the big drop.
+// Moves everybody along. `slope` is the extra speed everyone gets, on the big drop. Somebody who is `led` races in another house: their
+// own game moves them, but they still count for the middle of the group and for who is in front.
 export function advance(rs, dt, { pace = 1, slope = 0 } = {}) {
   if (!(dt > 0) || !rs.length) return; const V = RULES.speed * pace, mid = rs.reduce((n, r) => n + r.s, 0) / rs.length;
   for (const r of rs) {
-    const want = V * (speedOf(r, mid) + slope); r.v += (1 - Math.exp(-dt / (want > r.v ? 0.16 : 0.45))) * (want - r.v); r.s += r.v * dt;
+    if (r.led) continue; const want = V * (speedOf(r, mid) + slope); r.v += (1 - Math.exp(-dt / (want > r.v ? 0.16 : 0.45))) * (want - r.v); r.s += r.v * dt;
     r.boost = Math.max(0, r.boost - dt); r.slow = Math.max(0, r.slow - dt);
   }
-  const lead = Math.max(...rs.map((r) => r.s)); for (const r of rs) if (r.s < lead - RULES.spread) r.s = lead - RULES.spread;      // the last one is towed along
+  const lead = Math.max(...rs.map((r) => r.s)); for (const r of rs) if (!r.led && r.s < lead - RULES.spread) r.s = lead - RULES.spread;      // the last one is towed along
 }
 // Who is first, second, third. Two who are neck and neck keep their places until one is clearly ahead, so the numbers never flicker.
 export function placing(rs, clear = 1.1) {
@@ -92,7 +93,7 @@ export function placing(rs, clear = 1.1) {
 export function elbows(rs, dt) {
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
     const a = rs[i], b = rs[j], dx = b.x - a.x, near = 2.9 - Math.abs(dx); if (near <= 0 || Math.abs(a.s - b.s) > 2.6 || Math.abs(a.y - b.y) > 2) continue;
-    const push = (Math.abs(dx) < 0.01 ? 1 : Math.sign(dx)) * near * Math.min(0.5, dt * 5); a.x = clamp(a.x - push, -RULES.x, RULES.x); b.x = clamp(b.x + push, -RULES.x, RULES.x);
+    const push = (Math.abs(dx) < 0.01 ? 1 : Math.sign(dx)) * near * Math.min(0.5, dt * 5), side = (r, other, way) => { if (!r.led) r.x = clamp(r.x + way * push * (other.led ? 2 : 1), -RULES.x, RULES.x); }; side(a, b, -1); side(b, a, 1);
   }
 }
 // Computer flyers keep the one real player company: they ease off when they are ahead and hurry when they are behind.

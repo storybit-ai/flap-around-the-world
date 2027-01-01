@@ -14,6 +14,10 @@ const score = (label) => {
   return 2;
 };
 
+// For talking to a friend, without sending their own voice back to them. (Chrome also knows `echoCancellation: 'all'`, but with that the
+// microphone can switch itself off again right away.)
+export const MIC = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+
 // Opens a stream, but gives up if a camera that is already allowed sends no picture for 15 seconds.
 async function openStream(want) {
   const allowed = await navigator.permissions?.query({ name: 'camera' }).then((p) => p.state === 'granted', () => false);
@@ -58,28 +62,31 @@ export class Camera {
     return all.filter((d) => d.kind === 'videoinput').sort((a, b) => score(b.label) - score(a.label));
   }
 
-  // Opens a camera. With no id, asks for permission and then picks the best one attached.
-  async open(id) {
+  // Opens a camera. With no id, asks for permission and then picks the best one attached. mic: ask for the microphone in the same
+  // question, and hand it over as `voice`. No microphone, or not allowed? Then there is a picture and no voice.
+  async open(id, { mic = false } = {}) {
     this.close();
     // Keep this at 30 frames a second. Asking for 60 makes the Pocket 3 send 4K H.264, which macOS cannot decode.
     const size = { width: { ideal: this.light ? 640 : 1280, max: 1920 }, height: { ideal: this.light ? 360 : 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } };
     // When the camera is already allowed, go straight to the best one instead of opening the default first.
     if (!id) { const best = (await Camera.list())[0]; if (best?.label) id = best.deviceId; }
-    const get = (video) => openStream({ video, audio: false });
-    let stream = await get(id ? { ...size, deviceId: { exact: id } } : size);
-    const devices = await Camera.list();
-    const using = stream.getVideoTracks()[0].getSettings().deviceId;
-    if (!id && devices[0] && devices[0].deviceId !== using) {
-      stream.getTracks().forEach((t) => t.stop());
-      stream = await get({ ...size, deviceId: { exact: devices[0].deviceId } });
-    }
-    this.stream = stream; this.video.srcObject = stream;
-    await this.video.play();
+    const get = (video, audio = false) => openStream({ video, audio }), first = id ? { ...size, deviceId: { exact: id } } : size;
+    let stream = mic ? await get(first, MIC).catch(() => null) : null; stream ??= await get(first);
+    const voice = stream.getAudioTracks()[0] ?? null; if (voice) stream.removeTrack(voice); let devices;
+    try {
+      devices = await Camera.list(); const using = stream.getVideoTracks()[0].getSettings().deviceId;
+      if (!id && devices[0] && devices[0].deviceId !== using) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = await get({ ...size, deviceId: { exact: devices[0].deviceId } });
+      }
+      this.close(); this.stream = stream; this.video.srcObject = stream;        // never two at a time, also when somebody asked twice
+      await this.video.play();
+    } catch (e) { voice?.stop(); throw e; }        // no picture after all? Then the microphone does not stay on either
     this.on = true;
     const track = stream.getVideoTracks()[0];
     track.addEventListener('ended', () => { this.on = false; this.status = 'unplugged'; });
     this.loop();
-    return { devices, id: track.getSettings().deviceId, label: track.label };
+    return { devices, id: track.getSettings().deviceId, label: track.label, voice };
   }
 
   close() { this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null; this.on = false; this.poses = []; }

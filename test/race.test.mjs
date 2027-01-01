@@ -42,6 +42,11 @@ test('two in the same spot slide apart and stay on the road', () => {
   const rs = field(4); rs.forEach((r) => { r.x = RULES.x; }); for (let i = 0; i < 200; i++) elbows(rs, 1 / 30);
   assert.ok(rs.every((r) => Math.abs(r.x) <= RULES.x)); assert.ok(fine(rs)); assert.ok(Math.max(...rs.map((r) => r.x)) - Math.min(...rs.map((r) => r.x)) > 2);
 });
+test('a racer in another house is moved only by their own game, and still counts for everybody here', () => {
+  const rs = field(3); Object.assign(rs[2], { led: true, s: 40, x: 1 }); Object.assign(rs[1], { s: 39.9, x: 1.3 }); run(rs, 0.4);
+  assert.equal(rs[2].s, 40); assert.equal(rs[2].x, 1); assert.ok(rs[1].x > 1.3, 'we make room for them'); assert.ok(rs[0].s >= 40 - RULES.spread - 1e-6, 'and the last one here is towed along behind them'); assert.equal(rs[0].place, 3);
+  const far = field(2); Object.assign(far[1], { led: true, s: -60 }); run(far, 1); assert.equal(far[1].s, -60, 'nobody here tows them: their own game does that');
+});
 test('strange numbers never get in', () => { const rs = field(4); for (const dt of [0, NaN, -1, 0.1, 5, 1e-9]) { advance(rs, dt); placing(rs); elbows(rs, dt || 0); } assert.ok(fine(rs)); assert.doesNotThrow(() => advance([], 0.1)); });
 test('everything on the road can be reached, before the finish, without a long crouch', () => {
   for (const pace of [0.72, 1, 1.35]) for (const n of [2, 3, 4]) {

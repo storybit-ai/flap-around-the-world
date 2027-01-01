@@ -1,6 +1,7 @@
 // Sound effects and music are made on the spot. Speech uses recorded clips from voice/ when there are any
 // (see tools/make-voices.mjs), and the computer's own voice for everything else.
 let ctx = null, out, musicBus, noise, timer = null;
+let level = 0.32;                    // how loud the music is when nobody is speaking
 export const audio = { music: true, voice: true };
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -9,7 +10,7 @@ export function wake() {
   if (!ctx) {
     ctx = new AudioContext();
     out = ctx.createDynamicsCompressor(); out.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(out);
+    musicBus = ctx.createGain(); musicBus.gain.value = level; musicBus.connect(out);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
@@ -92,12 +93,19 @@ function pickVoice(lang) {
 let clips = {}, clip = null, line = [], turn = 0;
 fetch('voice/manifest.json').then((r) => (r.ok ? r.json() : {})).then((m) => { clips = m; }, () => {});
 const duck = (v) => { if (musicBus) musicBus.gain.setTargetAtTime(v, ctx.currentTime, 0.15); };
-const quiet = () => { turn++; line = []; if (clip) { clip.pause(); clip = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); duck(0.32); };
+const quiet = () => { turn++; line = []; if (clip) { clip.pause(); clip = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); duck(level); };
 let talking = false;
+
+// On a call with a friend: softer music, so they can hear each other. A phone also plays sound in a different way once its microphone
+// is on, and can go very quiet. Saying what the sound is for, and starting it again, helps.
+export async function calling(on, mic = false) {
+  level = on ? 0.15 : 0.32; if (!talking) duck(level); if (!navigator.audioSession) return;
+  try { navigator.audioSession.type = mic ? 'play-and-record' : 'auto'; if (ctx && mic) { await ctx.suspend(); await ctx.resume(); } } catch { /* an older phone */ }
+}
 
 function next() {
   const it = line.shift(), mine = turn; talking = !!it;
-  if (!it) return duck(0.32);
+  if (!it) return duck(level);
   let over = false; const done = () => { if (!over && mine === turn) { over = true; next(); } };
   duck(0.12);
   const synth = () => {

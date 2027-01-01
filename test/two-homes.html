@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8"><title>Two houses, side by side</title>
+<!-- For trying out playing with a friend on one computer. Start the game's server, then open /test/two-homes.html. Each half is a whole
+     game with pretend players, a pretend camera and a pretend microphone. ?meet lets the friend in by itself. ?a=...&b=... adds to each address. -->
+<style>body { margin: 0; display: flex; gap: 6px; height: 100vh; background: #16274a; } iframe { border: 0; flex: 1; min-width: 0; height: 100%; } body.tall { flex-direction: column; } body.one iframe:last-of-type { flex: 0 0 auto; width: 390px; height: 844px; max-height: 100%; }</style>
+<iframe allow="camera; microphone; autoplay; fullscreen"></iframe><iframe allow="camera; microphone; autoplay; fullscreen"></iframe>
+<script type="module">
+  const q = new URLSearchParams(location.search), [a, b] = document.querySelectorAll('iframe'), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (q.has('phone')) document.body.classList.add('one');
+  // A pretend camera: a little person waving, on a colored wall. And a pretend microphone: a soft, slow hum.
+  function pretend(win, hue, words) {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); let t = 0;
+    setInterval(() => { t += 1 / 24; g.fillStyle = `hsl(${hue} 60% 72%)`; g.fillRect(0, 0, 640, 360); g.strokeStyle = g.fillStyle = `hsl(${hue} 50% 25%)`; g.lineWidth = 22; g.lineCap = 'round'; const x = 320 + Math.sin(t) * 90, w = Math.sin(t * 4) * 50; g.beginPath(); g.arc(x, 110, 34, 0, 7); g.fill(); g.beginPath(); g.moveTo(x, 150); g.lineTo(x, 250); g.lineTo(x - 30, 330); g.moveTo(x, 250); g.lineTo(x + 30, 330); g.moveTo(x - 90, 170 + w); g.lineTo(x, 175); g.lineTo(x + 90, 170 - w); g.stroke(); g.font = '900 30px sans-serif'; g.fillText(words, 20, 44); }, 42);
+    const ctx = new AudioContext(), tone = ctx.createOscillator(), soft = ctx.createGain(), out = ctx.createMediaStreamDestination(); tone.frequency.value = hue + 200; soft.gain.value = 0.05; tone.connect(soft).connect(out); tone.start();
+    win.navigator.mediaDevices.getUserMedia = async ({ audio, video }) => { if (win.refuse && (audio || video)) throw new DOMException('no', 'NotAllowedError'); const s = new MediaStream(); if (video) s.addTrack(c.captureStream(24).getVideoTracks()[0]); if (audio) s.addTrack(out.stream.getAudioTracks()[0].clone()); return s; };
+    const cam = win.flap.camera; cam.stream = c.captureStream(24); cam.on = true;
+  }
+  const load = (f, more) => new Promise((done) => { f.onload = async () => { while (!f.contentWindow.flap) await rest(50); done(f.contentWindow); }; f.src = `/?sim=1&debug&look=${q.get('look') ?? 0}&rooms=here${more ? `&${more}` : ''}`; });
+  const open = async (f, more, hue, words) => { const win = await load(f, more); pretend(win, hue, words); return win; };
+  [window.A, window.B] = [await open(a, q.get('a'), 20, 'House A'), await open(b, q.get('b'), 210, 'House B')];
+  window.until = async (what, ms = 20000) => { const t = performance.now(); while (!what()) { if (performance.now() - t > ms) throw new Error(`never happened: ${what}`); await rest(40); } return Math.round(performance.now() - t); };
+  // One house opens a room, the other types in the code.
+  window.knock = async (name = 'Sam') => { const $ = (w, s) => w.document.querySelector(s); if (A.flap.friends.link.state === 'off') $(A, '#invite').click(); await until(() => A.flap.friends.link.code); $(B, '#code').value = A.flap.friends.link.code; $(B, '#nick').value = name; $(B, '#nick').oninput(); $(B, '#join').click(); await until(() => A.flap.friends.asking); };
+  window.meet = async (name) => { await knock(name); A.document.querySelector('#letIn').click(); await until(() => B.flap.friends.on && A.flap.friends.on); };
+  // Fast forward through standing still, picking a color, and raising a hand.
+  window.seat = async (win) => { const F = win.flap; if (F.screen === 'setup') win.document.querySelector('#start').click(); await until(() => /who|call|travel/.test(F.screen)); if (F.screen === 'who') win.document.querySelector('.person:not(.taken):not(:disabled)').click(); await until(() => F.screen === 'travel', 30000); };
+  window.there = true; if (q.has('meet')) await meet();
+</script>

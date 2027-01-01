@@ -16,6 +16,9 @@ export function figure(kind) {
     <path d="M100 62 L100 122"/>${legs}<g class="arms">${limb('armL', 'M100 76 L38 76')}${limb('armR', 'M100 76 L162 76')}</g></g></svg>`;
 }
 
+// A player, from the front. p: their colors.
+export const face = (p) => `<svg viewBox="0 0 100 100"><path d="M50 34 6 22 14 62 40 66Z" fill="${p.wing[0]}"/><path d="M50 34 94 22 86 62 60 66Z" fill="${p.wing[0]}"/><path d="M50 40 12 34 20 58 42 62ZM50 40 88 34 80 58 58 62Z" fill="${p.wing[1]}"/><rect x="36" y="44" width="28" height="42" rx="13" fill="${p.main}"/><circle cx="50" cy="34" r="17" fill="${p.skin}"/><path d="M32 33a18 18 0 0 1 36 0Z" fill="${p.dark}"/></svg>`;
+
 // Snapshots of the 3D animals, used on cards and in puzzles.
 export function portraits() {
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });

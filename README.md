@@ -11,7 +11,7 @@ A projector game for 1 to 4 players. The camera watches your body and your arms 
 3. Click **Turn on camera** and allow it. Pick your camera if it guessed wrong.
 4. Click **Start**, press **F** for full screen, and have everyone stand 8 to 10 feet back.
 
-It needs the internet when it opens, to load the 3D and body-tracking code. Camera pictures are never saved or sent anywhere.
+It needs the internet when it opens, to load the 3D and body-tracking code. Camera pictures are never saved, and they stay on your computer, unless you let a friend in (see below).
 
 | Move | What it does |
 |---|---|
@@ -51,6 +51,27 @@ It needs the internet when it opens, to load the 3D and body-tracking code. Came
 **Speed** changes it too: Gentle is the calmest. If anyone feels queasy, choose Steady. A computer set to reduce motion starts on Steady.
 
 Grown-up keys: **F** full screen, **P** pause, **Esc** back. Arrow keys and space can always take over for player 1.
+
+## Play with a friend in another house
+
+1. On the first screen, choose **Play with a friend**, then **Invite a friend**. On the map, it is the button in the corner.
+2. Send the link, or tell them the code: six letters and numbers. They open it on a phone or a computer, type their name, and choose **Join**.
+3. Their name comes up on your screen. Choose **Let them in**.
+
+Now both houses are at the same map. They take turns choosing, and fly, race and play the mini games in the same world, up to four flyers in all. Your friend's live picture is in the corner, and you can hear each other. Touch the picture to make it bigger and to find the buttons for your microphone, your camera, and hanging up.
+
+- It works from the website and from the copy on your own computer. Either way, the two houses find each other on the website.
+- To talk, a computer needs a microphone. A Mac mini has none of its own, and not every camera brings one. The invitation says so if the game cannot find one; any headset or USB microphone will do, and it turns on as soon as you plug it in.
+- What you switch off stays off, also when you load the page again or the next friend comes.
+- If the line breaks, or a phone goes to sleep, it mends itself. Meanwhile everybody can keep playing.
+- If the link opens inside another app and the camera does not work there, open it in Safari or Chrome.
+- If the two houses cannot connect, put both on Wi-Fi. Some networks, mostly cell data, do not let two homes talk directly.
+- Two screens in one house? Then both microphones start switched off, because they would squeal.
+- The tunnels are only for one house at a time, because everybody else would have to wait.
+
+**Who can see you:** nobody, until somebody in your house chooses **Let them in**. After that, your picture, your voice and the players' names go straight to that one friend, locked, and nothing is recorded. The website only introduces the two houses: it passes on their internet addresses, and forgets a room as soon as you close it, or ten minutes after you just leave. It never gets a picture, a sound or a name. As in any direct call, the two devices know each other's internet address, so only share the code with somebody you know.
+
+**For cell data too (optional):** a relay can carry the connection when a direct one is not possible. Make a TURN key at Cloudflare, and give its two values to Vercel as `TURN_KEY_ID` and `TURN_KEY_SECRET`. What goes through it stays locked. The game gives it out at most 40 times a day to one address, and 400 times in all, but set a usage alert at Cloudflare as well.
 
 ## On a phone
 
@@ -98,9 +119,11 @@ Players' names are not sent unless you add `--names`; without it the computer vo
 - `js/alps.js`: what stands on that mountain, its animals, the view, the evening light (`dusk` in `js/countries.js`), and how a snowboard is ridden.
 - `js/surfaces.js`: what things are made of. `KINDS` sets how rough, bumpy, glowing or metallic each material is. It also draws cloud shadows, the light that dances under the sea, sand ripples, mud cracks, bare rock and snow drifts.
 - `js/film.js`: glow, sunbeams, speed blur and color grading. `js/water.js`: the sea, with its reflections and cloud shadows. `js/sky.js`: sky, sun, far mountains and the city skyline.
+- `js/together.js`: playing with a friend: the invitation, the door, their picture, and taking turns. `js/link.js` is the line between two houses, and `js/tandem.js` keeps the two worlds in step. `js/room-rules.js` holds what both must agree on, and checks everything a friend's game sends. `api/room.mjs` introduces the houses to each other; it runs on Vercel, and `server.mjs` runs the same code at home.
 - `js/gestures.js`: how big a flap, tilt or jump has to be, and how far down the lowest bend is (`bendFull`). The numbers are at the top.
 - `node --test test/*.test.mjs` checks the movement rules (how bodies are read). It does not check the camera moves.
 - Add `?sim=2` to the address to watch two pretend players. Add `&game=pop,esColor` to choose which mini games **Games** plays.
+- Open `/test/two-homes.html` on your own computer to see two houses side by side, with pretend players and cameras. Add `?rooms=here` to the game's address to let houses meet on your own computer, and not on the website.
 - `js/power.js`: decides how strong a computer is, and which body tracker suits it. Add `?power=weak` to see what an older laptop gets.
 - Add `?look=0` (best) to `?look=5` (fastest) to start with a picture quality. It still steps down if the computer is slow.
 - Add `?moves=0` (still) to `?moves=1.5` (most) to set the camera moves for one visit. While it is in the address, the **View** buttons do nothing.
